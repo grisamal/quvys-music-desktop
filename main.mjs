@@ -56,7 +56,8 @@ else{
     win.webContents.on('will-navigate',e=>e.preventDefault());
     win.webContents.setWindowOpenHandler(({url})=>{
       const u=new URL(url);
-      if(u.protocol==='https:'&&['music.yandex.ru','lrclib.net'].includes(u.host)&&!u.username&&!u.password)shell.openExternal(url);
+      if(u.href==='https://github.com/grisamal/quvys-music-desktop/blob/main/LOGIN.md'||
+        (u.protocol==='https:'&&['music.yandex.ru','lrclib.net'].includes(u.host)&&!u.username&&!u.password))shell.openExternal(u.href);
       return {action:'deny'};
     });
     win.webContents.on('before-input-event',(e,k)=>{

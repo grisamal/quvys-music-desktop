@@ -243,3 +243,6 @@ body.compact .actions{grid-area:actions;display:flex}body.compact .now-playing{g
 #desktop-login input[type=password]:focus{border-color:var(--accent)}
 #panel-body .remember{display:flex;gap:12px}
 #panel-body input[type=checkbox]{width:auto}
+
+#login-help{font-size:14px;color:#ffdc38;font-weight:700;line-height:1.45;margin:12px 0 2px;text-decoration:none}
+#login-help:hover,#login-help:focus-visible{text-decoration:underline;text-underline-offset:4px}
