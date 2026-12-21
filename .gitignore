@@ -1,0 +1,17 @@
+build/
+*.o
+*.obj
+.qmake.stash
+Makefile*
+*.user
+release/
+debug/
+Windows/
+AppDir/
+*.exe
+*.AppImage
+*.dmg
+*.zip
+Quvys
+Quvys.app/
+qrc_*.cpp
