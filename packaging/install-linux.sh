@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 [ "$(uname -s)" = Linux ] || { echo "Требуется Linux" >&2; exit 1; }
-[ "$(uname -m)" = x86_64 ] || { echo "Для этой архитектуры собери приложение из исходников командой sh install.sh" >&2; exit 1; }
+[ "$(uname -m)" = x86_64 ] || { echo "Для этой архитектуры см. раздел «Сборка» в README" >&2; exit 1; }
 base=https://github.com/grisamal/quvys-music-desktop/releases/latest/download
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -17,7 +17,7 @@ dest="${XDG_DATA_HOME:-$HOME/.local/share}"
 mkdir -p "$dest/quvys" "$dest/applications" "$HOME/.local/bin"
 release=$(mktemp -d "$dest/quvys/release.XXXXXXXX")
 mv squashfs-root "$release/app"
-printf '#!/bin/sh\nexec "%s/app/AppRun" "$@"\n' "$release" > "$HOME/.local/bin/quvys-desktop"
+printf '#!/bin/sh\nexec "%s/app/quvys-music-desktop" "$@"\n' "$release" > "$HOME/.local/bin/quvys-desktop"
 chmod +x "$HOME/.local/bin/quvys-desktop"
 cat > "$dest/applications/quvys-desktop.desktop" <<DESKTOP
 [Desktop Entry]
