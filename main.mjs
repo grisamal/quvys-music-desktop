@@ -1,0 +1,79 @@
+import {app,BrowserWindow,protocol,safeStorage,ipcMain,Menu,Tray,shell,nativeImage,session} from 'electron';
+import {fileURLToPath} from 'node:url';
+import {join} from 'node:path';
+import fs from 'node:fs';
+import {createClient,origin,json} from './backend.mjs';
+const root=fileURLToPath(new URL('.',import.meta.url));
+const icon=join(root,'assets','quvys.png');
+const path=join(app.getPath('userData'),'account.bin');
+let win,tray,previous;
+const secure=()=>safeStorage.isEncryptionAvailable()&&(process.platform!=='linux'||!['basic_text','unknown'].includes(safeStorage.getSelectedStorageBackend()));
+const vault={
+  save(value){
+    if(!secure())throw Error();
+    fs.writeFileSync(path+'.new',safeStorage.encryptString(value),{mode:0o600});
+    fs.renameSync(path+'.new',path);
+  },
+  erase(){for(const f of [path,path+'.new'])fs.rmSync(f,{force:true});}
+};
+const client=createClient(vault);
+protocol.registerSchemesAsPrivileged([{scheme:'quvys',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}]);
+if(!app.requestSingleInstanceLock())app.quit();
+else{
+  app.on('second-instance',()=>{win?.show();win?.focus();});
+  app.whenReady().then(async()=>{
+    session.defaultSession.setPermissionRequestHandler((wc,p,cb)=>cb(false));
+    session.defaultSession.setPermissionCheckHandler(()=>false);
+    protocol.handle('quvys',async req=>{
+      try{return await client.handle(req);}catch{return json({message:'Нет связи с сервисом. Попробуй ещё раз.'},502);}
+    });
+    const restore=async()=>{
+      if(!fs.existsSync(path)||!secure())return;
+      try{await client.connect(safeStorage.decryptString(fs.readFileSync(path)),false,true);}catch{}
+    };
+    const valid=e=>e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===origin+'/';
+    ipcMain.handle('sign-in',async(e,token,remember)=>{
+      if(!valid(e))throw Error();
+      const response=await client.connect(token,remember===true);
+      return response.json();
+    });
+    ipcMain.handle('fullscreen',e=>{if(valid(e)&&!previous)win.setFullScreen(!win.isFullScreen());});
+    function mini(){
+      if(win.isFullScreen())return;
+      if(previous){
+        win.setAlwaysOnTop(false);win.setMinimumSize(820,570);
+        win.setBounds(previous.bounds);if(previous.max)win.maximize();previous=null;
+      }else{
+        previous={bounds:win.getNormalBounds(),max:win.isMaximized()};
+        if(previous.max)win.unmaximize();
+        win.setMinimumSize(410,136);win.setSize(520,176);win.setAlwaysOnTop(true);
+      }
+      win.webContents.send('mode',!!previous);
+    }
+    ipcMain.handle('mini',e=>{if(valid(e))mini();});
+    win=new BrowserWindow({title:'Quvys Music',icon,width:1280,height:840,minWidth:820,minHeight:570,backgroundColor:'#000000',show:false,
+      webPreferences:{preload:join(root,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,devTools:!app.isPackaged}});
+    win.webContents.on('will-navigate',e=>e.preventDefault());
+    win.webContents.setWindowOpenHandler(({url})=>{
+      const u=new URL(url);
+      if(u.protocol==='https:'&&['music.yandex.ru','lrclib.net'].includes(u.host)&&!u.username&&!u.password)shell.openExternal(url);
+      return {action:'deny'};
+    });
+    win.webContents.on('before-input-event',(e,k)=>{
+      if(k.type==='keyDown'&&k.key==='Escape'){
+        if(previous)mini();else if(win.isFullScreen())win.setFullScreen(false);
+      }
+    });
+    Menu.setApplicationMenu(process.platform==='darwin'?Menu.buildFromTemplate([{role:'appMenu'},{role:'editMenu'},{role:'windowMenu'}]):null);
+    try{
+      tray=new Tray(nativeImage.createFromPath(icon).resize({width:20,height:20}));
+      tray.setToolTip('Quvys Music');tray.on('click',()=>win.show());
+      tray.setContextMenu(Menu.buildFromTemplate([{label:'Открыть',click:()=>win.show()},
+        ...[['Пауза / Продолжить','play'],['Дальше','next'],['Назад','previous']].map(([label,id])=>({label,click:()=>win.webContents.send('control',id)})),
+        {label:'Свернуть в трей',click:()=>win.hide()},{role:'quit',label:'Выйти'}]));
+    }catch{}
+    win.on('closed',()=>app.quit());
+    win.once('ready-to-show',()=>win.show());
+    await restore();await win.loadURL(origin+'/');
+  });
+}

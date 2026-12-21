@@ -12,7 +12,7 @@ curl -fsSL --retry 2 "$base/SHA256SUMS" -o sums
 awk -v file="$file" '$2==file {print $1 "  " file}' sums | sha256sum -c -
 chmod +x "$file"
 ./"$file" --appimage-extract >/dev/null
-test -x squashfs-root/AppRun
+test -x squashfs-root/quvys-music-desktop
 dest="${XDG_DATA_HOME:-$HOME/.local/share}"
 mkdir -p "$dest/quvys" "$dest/applications" "$HOME/.local/bin"
 release=$(mktemp -d "$dest/quvys/release.XXXXXXXX")
@@ -23,8 +23,8 @@ cat > "$dest/applications/quvys-desktop.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Quvys Music
-Exec="$release/app/AppRun"
-Icon=$release/app/quvys.png
+Exec="$release/app/quvys-music-desktop"
+Icon=$release/app/quvys-music-desktop.png
 Terminal=false
 Categories=AudioVideo;Audio;Player;
 DESKTOP

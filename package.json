@@ -1,0 +1,14 @@
+{
+  "name":"quvys-music-desktop","productName":"Quvys Music","version":"2.0.0",
+  "description":"Independent desktop music player","author":"Quvys Music","license":"GPL-3.0-only",
+  "main":"main.mjs","type":"module","private":true,
+  "scripts":{"build":"node scripts/build.mjs","start":"npm run build && electron .","pack":"npm run build && electron-builder --publish never","test":"npm run build && node --test tests/client.mjs"},
+  "devDependencies":{"electron":"45.8.2","electron-builder":"26.18.0"},
+  "build":{"appId":"org.quvys.music.desktop","directories":{"output":"artifacts"},"files":["main.mjs","preload.cjs","backend.mjs","dist/server/index.js","assets/quvys.png","assets/OFL.txt","assets/Apache-2.0.txt","NOTICE.md","LICENSE"],"asar":true,
+  "appImage":{"executableArgs":[]},"linux":{"target":["AppImage"],"category":"AudioVideo","icon":"assets/icon.png","artifactName":"Quvys-Linux-x86_64.AppImage"},
+  "win":{"icon":"assets/quvys.ico","target":["nsis","portable"]},
+  "nsis":{"artifactName":"Quvys-Windows-x64-Setup.exe","oneClick":false,"perMachine":false,"allowToChangeInstallationDirectory":true},
+  "portable":{"artifactName":"Quvys-Windows-x64-Portable.exe"},
+  "mac":{"target":["dmg"],"category":"public.app-category.music","icon":"assets/quvys.icns","artifactName":"Quvys-macOS-${arch}.dmg","identity":null}
+  }
+}

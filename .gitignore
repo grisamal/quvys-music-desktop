@@ -15,3 +15,7 @@ AppDir/
 Quvys
 Quvys.app/
 qrc_*.cpp
+
+node_modules/
+dist/
+artifacts/
