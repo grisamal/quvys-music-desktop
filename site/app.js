@@ -688,18 +688,22 @@ let step=0;
 const guide=[
  ["Твоя музыка. Твой ритм.","Открой любимые плейлисты и настрой «Мою волну». Начать можно без аккаунта — послушай фрагменты и попробуй поиск."],
  ["Доступ только на устройстве","Quvys Music — независимый клиент. Ключ передаётся по HTTPS только API Яндекс Музыки. Для синхронных текстов название песни и артист отправляются в LRCLIB, когда ты открываешь текст."],
- ["Подготовь свой токен","Нужен действующий личный OAuth-токен с правами Яндекс Музыки. Скопируй только значение ключа. Пароль, Client ID и код из SMS не подойдут. Если токена нет, выбери гостевой режим."],
- ["Подключи Музыку","Вставь токен ниже. Без сохранения он действует до закрытия приложения. Для сохранения используется защищённое хранилище системы. Для выхода нажми на имя профиля."]
+ ["Вход через Яндекс","На следующем шаге нажми «Войти с Яндекс ID». В браузере выбери свой аккаунт или создай новый. Проверь название music-quvys и разрешения. Подтверди доступ, если согласен."],
+ ["Подключи Музыку","Войди на oauth.yandex.ru. Скопируй 7 цифр со страницы Яндекса и вставь сюда. Никому не отправляй код."]
 ];
 function showStep(n){
   step=n;
+  document.querySelectorAll(".dots i").forEach((dot,i)=>dot.classList.toggle("current",i<=n));
   $("step").textContent="ШАГ 0"+(n+1)+"   /   04";
   $("headline").textContent=guide[n][0];$("description").textContent=guide[n][1];
   $("auth-error").textContent="";
   $("back").hidden=n===0;$("skip").hidden=$("advance").hidden=n===3;
-  $("desktop-login").hidden=n!==3;
-  for(const [i,dot] of document.querySelectorAll(".dots i").entries())dot.classList.toggle("current",i<=n);
-  if(n===3)$("local-key").focus();else $("local-key").value="";
+  $("direct-access").hidden=$("remember-row").hidden=n!==3;
+  $("desktop-login").hidden=$("code-form").hidden=true;
+  $("use-existing").textContent="У меня есть токен";
+  $("local-key").value=$("yandex-code").value="";
+  window.desktop.cancel();
+  if(n===3)$("yandex-start").focus();
 }
 function openAuth(){
   $("auth-dialog").showModal();showStep(localStorage.getItem("welcomed")?3:0);
@@ -707,20 +711,48 @@ function openAuth(){
 $("skip").onclick=()=>showStep(3);$("back").onclick=()=>showStep(Math.max(0,step-1));
 $("advance").onclick=()=>showStep(Math.min(3,step+1));
 $("guest").onclick=()=>$("auth-dialog").close();
-$("auth-dialog").addEventListener("close",()=>{localStorage.setItem("welcomed","1");$("local-key").value="";});
-$("desktop-login").onsubmit=async e=>{
-  e.preventDefault();
-  const button=$("connect-local");if(button.disabled)return;
-  button.disabled=true;$("auth-error").textContent="Проверяем доступ…";
-  const request=window.desktop.login($("local-key").value.trim(),$("save-key").checked);
-  $("local-key").value="";
-  try{
-    const profile=await request;
-    if(!profile.account){$("auth-error").textContent=profile.message||"Яндекс не разрешил доступ.";return;}
-    showAccount(profile);$("auth-dialog").close();
-  }catch{$("auth-error").textContent="Не удалось подключиться. Попробуй ещё раз.";}
-  finally{button.disabled=false;}
+const authDialog=$("auth-dialog");
+let connecting=false;
+authDialog.addEventListener("close",()=>{
+  localStorage.setItem("welcomed","1");window.desktop.cancel();
+  $("local-key").value=$("yandex-code").value="";
+});
+authDialog.addEventListener("cancel",e=>{if(connecting)e.preventDefault();});
+$("use-existing").onclick=()=>{
+  const existing=$("desktop-login").hidden;
+  $("desktop-login").hidden=!existing;
+  $("code-form").hidden=true;$("yandex-code").value=$("local-key").value="";
+  $("use-existing").textContent=existing?"Скрыть поле токена":"У меня есть токен";
+  $("auth-error").textContent="";
+  if(existing)$("local-key").focus();
 };
+async function authorizeDesktop(action){
+  if(connecting)return;
+  connecting=true;
+  authDialog.querySelectorAll("button").forEach(b=>b.disabled=true);
+  $("auth-error").textContent="Подключаемся…";
+  try{
+    const result=await action();
+    if(result.ready){
+      $("code-form").hidden=false;$("desktop-login").hidden=true;
+      $("use-existing").textContent="У меня есть токен";
+      $("auth-error").textContent="";$("yandex-code").focus();
+    }else if(result.account){showAccount(result);authDialog.close();}
+    else $("auth-error").textContent=result.message||"Нет доступа к Музыке.";
+  }catch{$("auth-error").textContent="Не удалось подключиться. Повтори вход.";}
+  finally{connecting=false;authDialog.querySelectorAll("button").forEach(b=>b.disabled=false);}
+}
+$("yandex-start").onclick=()=>{
+  $("yandex-code").value=$("local-key").value="";
+  void authorizeDesktop(()=>window.desktop.begin());
+};
+for(const [form,field,method] of [["desktop-login","local-key","login"],["code-form","yandex-code","finish"]]){
+  $(form).onsubmit=e=>{
+    e.preventDefault();
+    const value=$(field).value.trim();$(field).value="";
+    void authorizeDesktop(()=>window.desktop[method](value,$("save-key").checked));
+  };
+}
 
 for (const id of ["add", "add-section"]) $(id).addEventListener("click", openAdd);
 $("account").addEventListener("click", async () => {

@@ -1,3 +1,4 @@
+import {createOAuth} from './oauth.mjs';
 import {app,BrowserWindow,protocol,safeStorage,ipcMain,Menu,Tray,shell,nativeImage,session} from 'electron';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
@@ -32,6 +33,10 @@ else{
       try{await client.connect(safeStorage.decryptString(fs.readFileSync(path)),false,true);}catch{}
     };
     const valid=e=>e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===origin+'/';
+    const oauth=createOAuth(url=>shell.openExternal(url),client.connect);
+    ipcMain.handle('oauth-start',e=>valid(e)?oauth.begin():null);
+    ipcMain.handle('oauth-code',(e,code,save)=>valid(e)?oauth.finish(code,save):null);
+    ipcMain.on('oauth-cancel',e=>{if(valid(e))oauth.cancel();});
     ipcMain.handle('sign-in',async(e,token,remember)=>{
       if(!valid(e))throw Error();
       const response=await client.connect(token,remember===true);

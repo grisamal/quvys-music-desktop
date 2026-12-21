@@ -246,3 +246,9 @@ body.compact .actions{grid-area:actions;display:flex}body.compact .now-playing{g
 
 #login-help{font-size:14px;color:#ffdc38;font-weight:700;line-height:1.45;margin:12px 0 2px;text-decoration:none}
 #login-help:hover,#login-help:focus-visible{text-decoration:underline;text-underline-offset:4px}
+
+#direct-access{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%;margin:16px 0}
+#code-form{order:3;grid-template-columns:1fr auto;align-items:end;width:min(480px,100%);margin-top:5px}
+#yandex-code{background:#161619;border:1px solid #49484c;border-radius:14px;padding:13px;font-size:17px;color:white;width:100%;min-width:0}
+#remember-row{margin:10px 0 0}#auth-dialog:has(#direct-access:not([hidden])) h2{font-size:clamp(34px,4vw,54px)}
+#desktop-login:not([hidden]){margin:0 0 8px}#auth-dialog[open]{overflow:auto}

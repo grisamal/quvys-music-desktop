@@ -112,16 +112,25 @@
     <div class="words-foot"><button id="words-play" class="button-icon" aria-label="Пауза"></button><span id="words-time"></span><button class="button quiet" id="follow">К текущей строке</button><a href="https://lrclib.net/" target="_blank" rel="noopener noreferrer">LRCLIB</a></div>
   </dialog>
   <dialog id="auth-dialog">
-    <div class="guide-head"><div class="desk-brand"><img src="/assets/quvys.png" alt="">Quvys Music</div><button id="skip" class="button quiet">У меня есть токен →</button></div>
+    <div class="guide-head"><div class="desk-brand"><img src="/assets/quvys.png" alt="">Quvys Music</div><button id="skip" class="button quiet">Перейти ко входу →</button></div>
     <div class="guide-page">
       <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <small id="step"></small><h2 id="headline"></h2><p id="description"></p>
       <a id="login-help" target="_blank" rel="noopener noreferrer" href="https://github.com/grisamal/quvys-music-desktop/blob/main/LOGIN.md">Как подключить Музыку · Пошаговая инструкция ↗</a>
+      <section id="direct-access" hidden>
+        <button id="yandex-start" class="button primary">Войти с Яндекс ID ↗</button>
+        <form id="code-form" hidden>
+          <label class="field">Код со страницы Яндекс OAuth<input id="yandex-code" placeholder="7 цифр" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="1024" required></label>
+          <button class="button primary">Подключить</button>
+        </form>
+        <button id="use-existing" type="button" class="button quiet">У меня есть токен</button>
+      </section>
       <form id="desktop-login" hidden>
         <label class="field">Личный OAuth-токен<input id="local-key" type="password" maxlength="2050" autocomplete="off" spellcheck="false" placeholder="Вставь токен Яндекс Музыки" required></label>
-        <label class="remember"><input id="save-key" type="checkbox"> Запомнить на этом устройстве</label>
+
         <button id="connect-local" class="button primary">Подключить Музыку</button>
       </form>
+      <label id="remember-row" class="remember" hidden><input id="save-key" type="checkbox"> Запомнить на этом устройстве</label>
       <p id="auth-error" role="status"></p>
       <div class="guide-actions"><button class="button quiet" id="back">Назад</button><button id="advance" class="button primary">Дальше →</button><button id="guest">Слушать фрагменты</button></div>
     </div>
