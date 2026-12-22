@@ -1,3 +1,8 @@
+import { discover, heard } from "./radio.js";
+import { animateWave } from "./visual.js";
+import { setupPlayer } from "./player.js";
+
+let player;
 const $ = (id) => document.getElementById(id);
 let audio = $("audio");
 let standby = $("standby");
@@ -121,10 +126,12 @@ function time(seconds) {
 
 let toastTimer;
 function notify(message) {
-  $("toast").textContent = message;
-  $("toast").hidden = false;
+  const toast = $("stage").open ? $("stage-status") : $("toast");
+  $("toast").hidden = $("stage-status").hidden = true;
+  toast.textContent = message;
+  toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $("toast").hidden = true; }, 6000);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 4200);
 }
 
 function showError(id, message) {
@@ -169,7 +176,7 @@ function renderLibrary() {
   }
   $("permissions").hidden=!(state.identity && state.musicStatus===403);
   $("hero-title").hidden = $("hero-description").hidden = $("hero-action").hidden = !!state.account;
-  $("tune").hidden = $("wave").hidden = !state.account;
+  $("discover").hidden = $("tune").hidden = $("wave").hidden = !state.account;
   $("hero-title").textContent = "Моя волна";
   $("hero-description").textContent = "Войди, чтобы слушать персональные рекомендации";
   $("hero-action").className = state.account ? "button quiet" : "button primary";
@@ -228,11 +235,9 @@ async function select(item, prefetched = null) {
   if (item.key !== "wave" && item.key !== "search") $("track-heading").focus({ preventScroll: true });
   try {
     if (item.key === "wave") {
-      const first = await api("wave", item.settings);
-      attachCursor(first);
+      const first = await moreWave(item, [], () => request === state.selectionRequest);
       if (request !== state.selectionRequest) return;
-      state.tracks = first.tracks;
-      item.cursor = first.cursor;
+      state.tracks = first;
       setTrackHeader(item, "Персональные рекомендации Яндекс Музыки");
       renderTracks();
       if (state.tracks.length && item.startRequest === state.playbackRequest) void playSelection(0);
@@ -256,7 +261,10 @@ async function select(item, prefetched = null) {
     setTrackHeader(state.selected, message);
     renderTracks();
   } catch (error) {
-    if (request === state.selectionRequest) setTrackHeader(item, error.message);
+    if (request === state.selectionRequest) {
+      setTrackHeader(item, error.message);
+      if (item.key === "wave") notify(error.message);
+    }
   }
 }
 
@@ -307,6 +315,7 @@ function setPlayingLabel() {
   $("play").replaceChildren(icon(paused ? "play_arrow" : "pause"));
   $("play").ariaLabel = paused ? "Воспроизвести" : "Пауза";
   $("play").title = $("play").ariaLabel;
+  player?.controls();
 }
 
 function setPlayer(track = null) {
@@ -324,6 +333,7 @@ function setPlayer(track = null) {
   $("next").disabled = !track;
   $("preview-label").hidden = true;
   setPlayingLabel();
+  player?.render();
 }
 
 function setTimeline() {
@@ -334,6 +344,7 @@ function setTimeline() {
   $("seek").disabled = !duration;
   $("seek").max = duration || 1;
   $("seek").value = audio.currentTime || 0;
+  player?.progress();
 }
 
 function resetAudio(element) {
@@ -359,32 +370,35 @@ async function streamFor(track, full, options) {
   return result;
 }
 
+function moreWave(wave, queue, valid, options) {
+  const account = state.account;
+  return discover({
+    wave, queue, uid: account?.uid, disliked: ratings.dislikes,
+    fetchPage: query => api("wave", query, options),
+    valid: () => account === state.account && !options?.signal?.aborted && valid()
+  });
+}
+
 async function ensureQueued(index, options) {
   const queue = state.queue;
   if (state.wave && !queue[index]) {
     const wave = state.wave;
-    const seen = new Set(queue.slice(-60).map(track => track.id));
-    for (let pass = 0; pass < 2; pass++) {
-      const query = { ...wave.settings, queue: queue.slice(-10).map(track => track.id).join(",") };
-      if (!pass && wave.cursor) query.cursor = wave.cursor;
-      const batch = await api("wave", query, options);
-      if (queue !== state.queue || wave !== state.wave || queue[index]) return;
-      attachCursor(batch);
-      wave.cursor = batch.cursor;
-      for (const track of batch.tracks) {
-        if (seen.has(track.id)) continue;
-        seen.add(track.id);
-        queue.push(track);
-      }
-      if (queue[index]) {
+    const valid = () => queue === state.queue && wave === state.wave && !queue[index];
+    if (!wave.pending || wave.pending.queue !== queue || wave.pending.signal?.aborted) {
+      const job = { queue, signal:options?.signal };
+      wave.pending = job;
+      job.done = moreWave(wave, queue, valid, options).then(rows => {
+        if (!valid() || !rows.length) return;
+        queue.push(...rows);
         if (state.selected === wave) {
           state.tracks = [...queue];
           renderTracks();
         }
-        return;
-      }
+        player?.upNext();
+      }).finally(() => { if (wave.pending === job) wave.pending = null; });
     }
-    throw new Error("Волна не прислала новых треков. Нажми «Моя волна» ещё раз.");
+    await wave.pending.done;
+    return;
   }
   while (!queue[index] && state.queueIsLikes && state.queueOffset < state.queueLikes.length) {
     const offset = state.queueOffset;
@@ -392,6 +406,7 @@ async function ensureQueued(index, options) {
     if (queue !== state.queue || offset !== state.queueOffset) return;
     state.queueOffset = Math.min(offset + 50, state.queueLikes.length);
     queue.push(...batch);
+    player?.upNext();
   }
 }
 
@@ -433,6 +448,10 @@ function prepareNext(retried = false) {
       standby.src = result.url;
       standby.load();
     } catch (error) {
+      if (error.code === "no_fresh_tracks") {
+        slot.exhausted = error.message;
+        return;
+      }
       slot.expired = error.code === "session_expired";
       if (!slot.expired && (!error.status || error.status >= 500 || error.status === 429)) retryPreparation(slot);
     } finally {
@@ -570,6 +589,7 @@ async function playIndex(index, prepared = null, retry = 0, skipped = 0, positio
 }
 
 function playSelection(index) {
+  state.queueTitle = state.selected?.title;
   state.queue = [...state.tracks];
   state.wave = state.selected?.key === "wave" ? state.selected : null;
   state.queueIsLikes = state.selected?.key === "likes";
@@ -580,15 +600,22 @@ function playSelection(index) {
 
 async function next(automatic = false, skipped = 0) {
   if(automatic && loop===0 && successor()===0 && !state.wave)return;
-  if((!automatic||skipped)&&loop===2){return playIndex((state.current+1)%state.queue.length,null,0,skipped);}
+
   if (!state.queue.length) return;
   const request = state.playbackRequest;
-  const index = successor();
+  const index = loop === 2 && (!automatic || skipped)
+    ? (state.wave || state.queue[state.current+1] || (state.queueIsLikes && state.queueOffset < state.queueLikes.length) ? state.current+1 : 0)
+    : successor();
   const slot = preparation;
   if (slot?.pending) await slot.pending;
   if (request !== state.playbackRequest || (automatic && !audio.ended)) return;
   if (slot && slot === preparation && slot.index === index) {
     if (slot.expired) return sessionExpired();
+    if (slot.exhausted) {
+      cancelPreparation();
+      notify(slot.exhausted);
+      return;
+    }
     if (slot.result && !standby.error) return playIndex(index, slot.result, slot.attempts - 1, skipped);
   }
   if (!state.queue[index]) {
@@ -601,7 +628,7 @@ async function next(automatic = false, skipped = 0) {
     if (request !== state.playbackRequest || (automatic && !audio.ended)) return;
   }
   if (state.queue[index]) return playIndex(index, null, slot?.index === index ? slot.attempts : 0, skipped);
-  if (state.queue.length) return playIndex(0, null, 0, skipped);
+  if (!state.wave && state.queue.length) return playIndex(0, null, 0, skipped);
 }
 
 function previous() {
@@ -771,15 +798,19 @@ $("account").addEventListener("click", async () => {
     setAuthBusy(false);
   }
 });
-$("wave").addEventListener("click", async () => {
+async function startWave(restartWave = false) {
   if (!state.account) return openAuth();
-  $("wave").disabled = true;
+  if (state.wave && !audio.ended && currentTrack() && !restartWave) return toggle();
+  $("discover").disabled = $("wave").disabled = true;
+  $("wave").setAttribute("aria-busy","true");
   try {
     await select({ key: "wave", title: "Моя волна", settings: {...settings}, url: "https://music.yandex.ru/", startRequest: state.playbackRequest });
   } finally {
-    $("wave").disabled = false;
+    $("discover").disabled = $("wave").disabled = false;
+    $("wave").removeAttribute("aria-busy");
   }
-});
+}
+$("wave").addEventListener("click", () => void startWave());
 $("permissions").addEventListener("click",openAuth);
 $("hero-action").addEventListener("click", () => {
   if (state.identity && state.musicStatus===403) {
@@ -898,6 +929,7 @@ for (const element of [audio, standby]) {
   onActive("timeupdate", countListening);
   onActive("playing", () => {
     startListening();
+    player?.controls();
     if (active) {
       clearTimeout(active.timer);
       active.skipped = 0;
@@ -943,7 +975,7 @@ function drawSettings() {
     const group = document.createElement("fieldset");
     group.append(text("legend",title));
     if (!Object.hasOwn(items,settings[key])) settings[key]="";
-    if (settings[key]) values.push(items[settings[key]]);
+    if (settings[key] && !(key === "mix" && settings[key] === "discover")) values.push(items[settings[key]]);
     for (const [value,name] of Object.entries(items)) {
       const label = text("label","");
       const radio = document.createElement("input");
@@ -953,15 +985,22 @@ function drawSettings() {
     }
     $("choices").append(group);
   }
+  $("discover").setAttribute("aria-pressed", String(settings.mix === "discover"));
   $("tune").lastElementChild.textContent=values.length ? values.join(" · ") : "Настроить";
 }
 drawSettings();
+$("discover").onclick = () => {
+  settings.mix = settings.mix === "discover" ? "" : "discover";
+  try { localStorage.setItem("radio-settings",JSON.stringify(settings)); } catch {}
+  drawSettings();
+  void startWave(true);
+};
 $("tune").onclick=()=>{drawSettings();$("tuning").showModal();};
 $("tune-form").onsubmit=e=>{
   e.preventDefault();
   settings=Object.fromEntries(new FormData(e.target));
   try { localStorage.setItem("radio-settings",JSON.stringify(settings)); } catch {}
-  $("tuning").close(); drawSettings(); $("wave").click();
+  $("tuning").close(); drawSettings(); void startWave(true);
 };
 
 const post = (name,body)=>api(name,{},{
@@ -1028,9 +1067,6 @@ $("dislike").onclick=()=>void rate("dislikes");
 
 let listening=null, feedbackChain=Promise.resolve();
 const startedWaves=new Set();
-function attachCursor(batch) {
-  for (const track of batch.tracks) track.cursor=batch.cursor;
-}
 function sendEvent(event,entry) {
   if (!entry.cursor) return;
   const {cursor,id,seconds}=entry, account=state.account;
@@ -1046,7 +1082,9 @@ function sendEvent(event,entry) {
 }
 function startListening() {
   const track=currentTrack();
-  if (!state.wave || !track?.cursor) return;
+  if (!state.wave || !track) return;
+  if (listening?.track !== track) heard(state.account?.uid, track);
+  if (!track.cursor) return;
   if (listening?.track===track) { listening.last=audio.currentTime; return; }
   listening={track,id:track.id,cursor:track.cursor,seconds:0,last:audio.currentTime};
   if (!startedWaves.has(track.cursor)) {
@@ -1167,41 +1205,13 @@ for (const event of ["wheel","touchstart"]) $("lines").addEventListener(event,()
 $("follow").onclick=()=>{follow=true;syncWords(true);};
 void restoreAccount().then(()=>{if(!state.account&&!localStorage.getItem("welcomed"))openAuth();});
 
-// Draw a layered ribbon once per resize. CSS moves the finished surface during playback.
-function paintRibbon() {
-  const canvas=$("ribbon");
-  const w=canvas.clientWidth,h=canvas.clientHeight;
-  if (!w || !h) return;
-  const scale=Math.min(2,window.devicePixelRatio || 1);
-  canvas.width=Math.round(w*scale); canvas.height=Math.round(h*scale);
-  const c=canvas.getContext("2d");
-  c.scale(scale,scale);
-  const colors=["#5551ff","#b34aff","#fc4887","#ff723c","#ffcf4c","#ff6f36","#ff207a","#ac37fc","#4b59ff"];
-  const gradient=c.createLinearGradient(0,0,w,0);
-  colors.forEach((v,i)=>gradient.addColorStop(i/(colors.length-1),v));
-  c.strokeStyle=gradient;
-  for (let layer=0;layer<3;layer++) {
-    for(let j=0;j<=110;j++) {
-      const t=j/110;
-      c.beginPath();
-      for(let x=0;x<=w+3;x+=3) {
-        const u=x/w, a=u*Math.PI*2;
-        const y=.5+(.21+.025*layer)*Math.sin(a*1.35+.9*layer+1.6*t-.72)
-          +.105*Math.sin(a*2.15+1.7*layer-3*t)+.18*(t-.5)*Math.cos(2*a+.5);
-        c.lineTo(x,y*h);
-      }
-      c.globalAlpha=(.045+.32*Math.pow(Math.sin(Math.PI*t),3))*(layer===1?1:.55);
-      c.lineWidth=.75+Math.pow(t,6)*1.3;
-      c.stroke();
-    }
-  }
-}
-new ResizeObserver(paintRibbon).observe($("hero"));
+player = setupPlayer({state, getAudio: () => audio, playIndex, previous, next, toggle, time});
+
 
 window.desktop.onControl(id=>$(id)?.click());
-window.desktop.onMode(on=>{document.body.classList.toggle("compact",on);if(!on)pulse();});
+window.desktop.onMode(on=>{document.body.classList.toggle("compact",on);if(on)$("stage").close();});
 $("mini").onclick=()=>window.desktop.mini();
-$("now-cover").parentElement.onclick=()=>window.desktop.fullscreen();
+$("screen").onclick=()=>window.desktop.fullscreen();
 $("repeat").onclick=()=>{
   loop=(loop+1)%3;
   $("repeat").textContent=loop===2?"↻¹":"↻";
@@ -1211,9 +1221,13 @@ $("repeat").onclick=()=>{
 };
 $("shuffle").onclick=()=>{
   if(state.queue.length<2)return notify("Сначала включи плейлист.");
-  const order=state.queue.slice();order.splice(state.current,1);
+  // Shuffling a radio station must never put the played prefix back in rotation.
+  const order = state.wave ? state.queue.slice(state.current+1) : state.queue.filter((_,i)=>i!==state.current);
   for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
-  state.queue=[state.queue[state.current],...order];state.current=0;
+  if (state.wave) {
+    state.queue = [...state.queue.slice(0,state.current+1), ...order];
+    if (state.selected === state.wave) { state.tracks=[...state.queue]; renderTracks(); }
+  } else { state.queue=[state.queue[state.current],...order];state.current=0; }
   cancelPreparation();prepareNext();notify("Очередь перемешана.");
 };
 function panel(name){
@@ -1288,18 +1302,10 @@ $("equalize").onclick=()=>{
   reset.onclick=()=>body.querySelectorAll("input[type=range]").forEach(s=>{s.value=0;s.oninput();});body.append(reset);
 };
 const meter=new Uint8Array(128);
-let meterTimer;
-function pulse(){
-  clearTimeout(meterTimer);
-  if(!analyser||document.hidden||audio.paused||document.body.classList.contains("compact")||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  if($("hero").getBoundingClientRect().bottom>0){
-    analyser.getByteFrequencyData(meter);
-    const bass=meter.slice(1,6).reduce((a,b)=>a+b,0)/1275;
-    $("ribbon").style.scale=String(1+bass*.14);
-  }
-  meterTimer=setTimeout(pulse,66);
-}
-for(const el of [audio,standby])el.addEventListener("playing",pulse);
-document.addEventListener("visibilitychange",pulse);
+animateWave($("ribbon"), () => audio, () => {
+  if (!analyser) return 0;
+  analyser.getByteFrequencyData(meter);
+  return (meter[1]+meter[2]+meter[3]+meter[4]+meter[5])/1275;
+});
 $("volume").value=localStorage.getItem("volume")??"0.8";audio.volume=+$("volume").value;
 $("volume").addEventListener("input",()=>localStorage.setItem("volume",$("volume").value));

@@ -2,14 +2,15 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101010">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#060606">
   <meta name="description" content="Quvys Music — независимый музыкальный плеер">
   <title>Quvys Music</title>
   <link rel="icon" href="/assets/quvys.png" type="image/png">
   <link rel="stylesheet" href="/fonts.css">
-  <link rel="stylesheet" href="/style.css?v=quvys-3">
-  <script type="module" src="/app.js?v=quvys-3"></script>
+  <link rel="stylesheet" href="/style.css?v=quvys-22">
+  <link rel="stylesheet" href="/player.css?v=quvys-22">
+  <script type="module" src="/app.js?v=quvys-22"></script>
 </head>
 <body>
   <aside class="sidebar" aria-label="Коллекция">
@@ -43,7 +44,10 @@
         <h1 id="hero-title">Твоя музыка</h1>
         <p id="hero-description"></p>
         <button id="wave" hidden><span class="icon">play_arrow</span><span>Моя волна</span></button>
+        <div class="wave-tools">
         <button id="tune" class="button quiet" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg><span>Настроить</span></button>
+        <button id="discover" aria-pressed="false" title="Больше незнакомой музыки" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10 3c.8 6.7 2.3 8.2 9 9-6.7.8-8.2 2.3-9 9-.8-6.7-2.3-8.2-9-9 6.7-.8 8.2-2.3 9-9Z"/><path d="M19 1v6m-3-3h6"/></svg>Больше нового</button>
+        </div>
         <button id="hero-action" class="button primary">Подключить Яндекс</button>
         <button id="permissions" class="button quiet" hidden>Проверить разрешения</button>
       </div>
@@ -75,8 +79,8 @@
 
   <section class="player" aria-label="Плеер">
     <div class="now-playing">
-      <div class="now-cover"><span class="icon" aria-hidden="true">album</span><img id="now-cover" alt="" hidden></div>
-      <div class="now-text"><strong id="now-title">Трек не выбран</strong><span id="now-artist">Выбери музыку из плейлиста</span></div>
+      <button id="expand-player" disabled aria-label="Развернуть плеер" title="Развернуть плеер"><span class="now-cover"><span class="icon" aria-hidden="true">album</span><img id="now-cover" alt="" hidden></span>
+      <span class="now-text"><strong id="now-title">Трек не выбран</strong><span id="now-artist">Выбери музыку из плейлиста</span></span></button>
       <a id="open-track" href="https://music.yandex.ru" class="button-icon" aria-label="Открыть трек в Яндекс Музыке" title="Открыть трек в Яндекс Музыке" target="_blank" rel="noopener noreferrer" hidden><span class="icon" aria-hidden="true">open_in_new</span></a>
     </div>
     <div class="playback">
@@ -88,7 +92,7 @@
       </div>
       <div class="timeline"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1" value="0" step="0.1" aria-label="Позиция воспроизведения" disabled><span id="duration">0:00</span></div>
     </div>
-    <div class="actions"><button id="mini" class="button-icon" title="Мини-плеер"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1"/></svg></button>
+    <div class="actions"><button id="screen" class="button-icon" aria-label="На весь экран" title="На весь экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button><button id="mini" class="button-icon" title="Мини-плеер"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1"/></svg></button>
       <button id="dislike" class="button-icon" title="Не рекомендовать" aria-label="Не рекомендовать" disabled><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></button>
       <button id="like" class="button-icon" title="Мне нравится" aria-label="Мне нравится" disabled><svg viewBox="0 0 24 24"><path d="M12 21 3.6 12.6C-2 6 6 0 12 6.4 18 0 26 6 20.4 12.6Z"/></svg></button>
       <button id="lyrics" class="button-icon" title="Текст песни" aria-label="Текст песни" disabled><svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg></button>
@@ -97,6 +101,41 @@
     <audio id="audio" preload="auto"></audio>
     <audio id="standby" preload="auto"></audio>
   </section>
+
+  <dialog id="stage" aria-labelledby="stage-title">
+    <img id="stage-glow" alt="" hidden>
+    <div class="stage-layout">
+      <div class="stage-head">
+        <button id="stage-close" aria-label="Свернуть плеер" autofocus><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
+        <span id="stage-source"></span>
+        <button id="stage-list" aria-label="Очередь" aria-expanded="false" aria-controls="stage-queue"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h10M3 18h8"/><path d="m17 12 5 3.5-5 3.5z" fill="currentColor"/></svg></button>
+      </div>
+      <div id="sleeve">
+        <span class="icon" aria-hidden="true">graphic_eq</span>
+        <img id="stage-art" alt="" draggable="false" hidden>
+      </div>
+      <div id="stage-queue" aria-label="Очередь воспроизведения" hidden></div>
+      <div class="deck">
+        <div class="stage-copy">
+          <div aria-live="polite"><h2 id="stage-title"></h2><p id="stage-artist"></p></div>
+          <button id="stage-like" aria-label="Мне нравится"></button>
+        </div>
+        <div class="stage-progress">
+          <input id="stage-seek" type="range" min="0" max="1" value="0" step="0.1" aria-label="Позиция в треке">
+          <div><span id="stage-elapsed">0:00</span><span id="stage-duration">0:00</span></div>
+        </div>
+        <div class="stage-controls">
+          <button id="stage-dislike" aria-label="Не рекомендовать"></button>
+          <button id="stage-previous" aria-label="Предыдущий трек"><span class="icon" aria-hidden="true">skip_previous</span></button>
+          <button id="stage-play" aria-label="Воспроизвести"><span class="icon" aria-hidden="true">play_arrow</span></button>
+          <button id="stage-next" aria-label="Следующий трек"><span class="icon" aria-hidden="true">skip_next</span></button>
+          <button id="stage-lyrics" aria-label="Текст песни"></button>
+        </div>
+        <button id="stage-upnext" aria-label="К следующему треку"><span>Дальше</span><strong></strong><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+    </div>
+    <div id="stage-status" role="status" hidden></div>
+  </dialog>
 
   <dialog id="tuning">
     <form id="tune-form">
