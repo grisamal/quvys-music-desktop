@@ -175,6 +175,7 @@ function renderLibrary() {
     $("account").title=$("account").ariaLabel="Выйти из Яндекс ID";
   }
   $("permissions").hidden=!(state.identity && state.musicStatus===403);
+  $("permissions").textContent="Другой способ входа";
   $("hero-title").hidden = $("hero-description").hidden = $("hero-action").hidden = !!state.account;
   $("discover").hidden = $("tune").hidden = $("wave").hidden = !state.account;
   $("hero-title").textContent = "Моя волна";
@@ -187,7 +188,7 @@ function renderLibrary() {
     const reason={
       0:"Ты вошёл без доступа к Музыке. Можно подключить её отдельно.",
       401:"Музыка не приняла авторизацию приложения.",
-      403:"Яндекс отказал приложению в доступе к Музыке.",
+      403:"Яндекс не дал Quvys доступ к личной музыке. Здесь доступны поиск и фрагменты.",
       409:"Профиль Музыки не совпадает с Яндекс ID.",
       429:"Слишком много запросов. Повтори вход чуть позже.",
       502:"Сервис Музыки временно недоступен. Попробуй позже."
@@ -652,6 +653,8 @@ async function toggle() {
 function showAccount(profile) {
   cancelPreparation();
   state.account = profile.account;
+  state.identity = null;
+  state.musicStatus = null;
   void loadRatings();
   state.owned = profile.owned;
   if (profile.libraryStatus) notify("Не удалось загрузить плейлисты. Нажми «Обновить коллекцию».");
@@ -714,7 +717,7 @@ function openAdd() {
 let step=0;
 const guide=[
  ["Твоя музыка. Твой ритм.","Открой любимые плейлисты и настрой «Мою волну». Начать можно без аккаунта — послушай фрагменты и попробуй поиск."],
- ["Доступ только на устройстве","Quvys Music — независимый клиент. Ключ передаётся по HTTPS только API Яндекс Музыки. Для синхронных текстов название песни и артист отправляются в LRCLIB, когда ты открываешь текст."],
+ ["Доступ только на устройстве","Quvys Music — независимый клиент. Вход через Яндекс ID и запросы к Музыке идут прямо в Яндекс. Введённый вручную ключ получает только API Музыки. Для синхронных текстов название песни и артист отправляются в LRCLIB, когда ты открываешь текст."],
  ["Вход через Яндекс","На следующем шаге нажми «Войти с Яндекс ID». В браузере выбери свой аккаунт или создай новый. Проверь название music-quvys и разрешения. Подтверди доступ, если согласен."],
  ["Подключи Музыку","Открой Яндекс ID и разреши доступ. Вставь код со страницы oauth.yandex.ru/verification_code целиком. Сохрани заглавные и строчные буквы. Никому не отправляй код."]
 ];
@@ -767,7 +770,12 @@ async function authorizeDesktop(action){
       $("use-existing").textContent="У меня есть токен";
       $("auth-error").textContent="";$("yandex-code").focus();
     }else if(result.account){showAccount(result);authDialog.close();}
-    else {
+    else if(result.identity){
+      state.identity=result.identity;
+      state.musicStatus=result.musicStatus;
+      renderLibrary();
+      authDialog.close();
+    }else {
       $("auth-error").textContent=result.message||"Нет доступа к Музыке.";
       if(result.inputError){
         $("yandex-code").setAttribute("aria-invalid","true");

@@ -30,10 +30,10 @@ else{
     });
     const restore=async()=>{
       if(!fs.existsSync(path)||!secure())return;
-      try{await client.connect(safeStorage.decryptString(fs.readFileSync(path)),false,true);}catch{}
+      try{await client.restore(safeStorage.decryptString(fs.readFileSync(path)));}catch{}
     };
     const valid=e=>e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===origin+'/';
-    const oauth=createOAuth(url=>shell.openExternal(url),client.connect);
+    const oauth=createOAuth(url=>shell.openExternal(url),client.connectOAuth);
     ipcMain.handle('oauth-start',e=>valid(e)?oauth.begin():null);
     ipcMain.handle('oauth-code',(e,code,save)=>valid(e)?oauth.finish(code,save):null);
     ipcMain.on('oauth-cancel',e=>{if(valid(e))oauth.cancel();});

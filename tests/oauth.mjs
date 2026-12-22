@@ -90,7 +90,8 @@ test('the ten-minute attempt expires without sending a stale code', async t => {
 
 test('distinguishes expired, rejected, network and Music errors without echoing provider data', async t => {
   let response;
-  const oauth=createOAuth(async()=>{},async()=>Response.json({}, {status:403}));
+  const oauth=createOAuth(async()=>{},async(_token,_save,musicAllowed)=>
+    Response.json({message:musicAllowed?'Ошибка API Яндекс Музыки':'Яндекс не предоставил доступ'}, {status:403}));
   t.mock.method(globalThis,'fetch',async()=>{if(!response)throw Error('offline');return response;});
   for (const [body,status,pattern] of [
     [{error:'invalid_grant'},400,/устарел/],

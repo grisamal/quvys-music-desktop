@@ -1,6 +1,6 @@
 import {createHash, randomBytes} from 'node:crypto';
 
-const clientId = '3f92e302ba6b48b3a1f37e9ac1a1689d';
+export const clientId = '3f92e302ba6b48b3a1f37e9ac1a1689d';
 const redirect = 'https://oauth.yandex.ru/verification_code';
 const nonce = () => randomBytes(32).toString('base64url');
 const lifetime = 10 * 60 * 1000;
@@ -82,11 +82,9 @@ export function createOAuth(openBrowser, connect) {
     const data = response ? await response.json().catch(() => null) : null;
     if (!response?.ok || data?.error || typeof data?.access_token !== 'string')
       return {restart:true, message:exchangeFailure(response, data)};
-    if (typeof data.scope === 'string' && !data.scope.split(/\s+/).includes('music:api-public'))
-      return {restart:true, message:'Яндекс ID подтвердил вход, но не предоставил доступ к Музыке. Можно слушать фрагменты.'};
-    const result = await connect(data.access_token, save === true);
-    if ([401,403].includes(result.status))
-      return {restart:true, message:'Яндекс ID подтвердил вход, но API Яндекс Музыки отказал в доступе. Проверь разрешения приложения для Музыки.'};
+    const grants = typeof data.scope === 'string' ? data.scope.split(/\s+/) : null;
+    const musicAllowed = !grants || grants.includes('music:api-public');
+    const result = await connect(data.access_token, save === true, musicAllowed);
     const profile = await result.json();
     return result.ok ? profile : {restart:true, message:profile.message};
   }

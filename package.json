@@ -1,5 +1,5 @@
 {
-  "name":"quvys-music-desktop","productName":"Quvys Music","version":"2.2.2",
+  "name":"quvys-music-desktop","productName":"Quvys Music","version":"2.2.3",
   "description":"Independent desktop music player","author":"Quvys Music","license":"GPL-3.0-only",
   "main":"main.mjs","type":"module","private":true,
   "scripts":{"build":"node scripts/build.mjs","start":"npm run build && electron .","pack":"npm run build && electron-builder --publish never","test":"npm run build && node --test tests/client.mjs tests/oauth.mjs tests/radio.mjs"},
