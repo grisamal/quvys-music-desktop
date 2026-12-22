@@ -16,10 +16,13 @@ function readCode(input, state) {
         url.searchParams.getAll('state').length !== 1 || url.searchParams.get('state') !== state) return '';
     value = url.searchParams.get('code');
   }
-  // Keep the code as text. Numeric conversion loses leading zeros and can
-  // round 16-digit values. Only accept separators between digit groups.
-  if (!/^[0-9]+(?:[\s\u200B\u2010\u2011-]+[0-9]+)*$/u.test(value)) return '';
-  const digits = value.replace(/[\s\u200B\u2010\u2011-]/gu, '');
+  // A 16-character authorization code is opaque. Preserve case, leading
+  // zeroes and any URL-safe characters. Only strip copy/paste formatting.
+  const compact = value.replace(/[\u200B\u200E\u200F\u2060\uFEFF]/gu, '').trim();
+  if (/^[A-Za-z0-9_-]{16}$/.test(compact)) return compact;
+  if (/^[A-Za-z0-9_-]{4}(?:\s+[A-Za-z0-9_-]{4}){3}$/u.test(compact)) return compact.replace(/\s+/gu, '');
+  if (!/^[0-9]+(?:[\s\u2010\u2011-]+[0-9]+)*$/u.test(compact)) return '';
+  const digits = compact.replace(/[\s\u2010\u2011-]/gu, '');
   return digits.length === 7 || digits.length === 16 ? digits : '';
 }
 
@@ -69,7 +72,7 @@ export function createOAuth(openBrowser, connect) {
       return {restart:true, message:'Открой Яндекс заново и получи новый код.'};
     }
     const code = readCode(input, flow.state);
-    if (!code) return {inputError:true, message:'Вставь 7 или 16 цифр со страницы Яндекс OAuth. Пробелы можно оставить. Не вводи пароль или код из SMS.'};
+    if (!code) return {inputError:true, message:'Нужен код со страницы Яндекс OAuth — 16 символов с латинскими буквами и цифрами или 7 цифр. Не вводи пароль или код из SMS.'};
     pending = undefined;
     const response = await fetch('https://oauth.yandex.ru/token', {
       method:'POST', redirect:'error', signal:AbortSignal.timeout(12000),

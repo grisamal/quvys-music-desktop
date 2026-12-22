@@ -109,3 +109,30 @@ test('distinguishes expired, rejected, network and Music errors without echoing 
     assert.doesNotMatch(JSON.stringify(result),/test-only|do not echo|1234567890123456/);
   }
 });
+
+test('mixed-case 16-character codes are opaque, including on the matching redirect', async t => {
+  const values = [];
+  let state;
+  t.mock.method(globalThis,'fetch',async(url,{body}) => {
+    assert.equal(url,'https://oauth.yandex.ru/token');
+    values.push(body.get('code'));
+    return Response.json({access_token:'test-only'});
+  });
+  const oauth=createOAuth(async url=>{state=new URL(url).searchParams.get('state');},async()=>Response.json({account:{uid:'42'}}));
+  for (const [raw,expected] of [
+    ['0aBc9xYzAbCdEfGH','0aBc9xYzAbCdEfGH'],
+    ['aB_C-3xy77kP9qW8','aB_C-3xy77kP9qW8'],
+    ['\u200bAb1C DEfg 2h3I 4j5K\u200e','Ab1CDEfg2h3I4j5K']
+  ]) {
+    await oauth.begin();
+    assert.ok((await oauth.finish(raw)).account);
+    assert.equal(values.at(-1),expected);
+  }
+  await oauth.begin();
+  const link='https://oauth.yandex.ru/verification_code?code=0aBc9xYzAbCdEfGH&state='+state;
+  assert.equal((await oauth.finish(link+'wrong')).inputError,true);
+  assert.equal((await oauth.finish('0aBc9xYzAbCdEfGН')).inputError,true); // Cyrillic Н
+  assert.ok((await oauth.finish(link)).account);
+  assert.equal(values.at(-1),'0aBc9xYzAbCdEfGH');
+  assert.equal(values.length,4);
+});
