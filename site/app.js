@@ -716,7 +716,7 @@ const guide=[
  ["Твоя музыка. Твой ритм.","Открой любимые плейлисты и настрой «Мою волну». Начать можно без аккаунта — послушай фрагменты и попробуй поиск."],
  ["Доступ только на устройстве","Quvys Music — независимый клиент. Ключ передаётся по HTTPS только API Яндекс Музыки. Для синхронных текстов название песни и артист отправляются в LRCLIB, когда ты открываешь текст."],
  ["Вход через Яндекс","На следующем шаге нажми «Войти с Яндекс ID». В браузере выбери свой аккаунт или создай новый. Проверь название music-quvys и разрешения. Подтверди доступ, если согласен."],
- ["Подключи Музыку","Войди на oauth.yandex.ru. Скопируй 7 цифр со страницы Яндекса и вставь сюда. Никому не отправляй код."]
+ ["Подключи Музыку","Открой Яндекс ID и разреши доступ. Скопируй код со страницы oauth.yandex.ru целиком, включая нули в начале. Никому его не отправляй."]
 ];
 function showStep(n){
   step=n;
@@ -724,6 +724,7 @@ function showStep(n){
   $("step").textContent="ШАГ 0"+(n+1)+"   /   04";
   $("headline").textContent=guide[n][0];$("description").textContent=guide[n][1];
   $("auth-error").textContent="";
+  $("yandex-code").removeAttribute("aria-invalid");
   $("back").hidden=n===0;$("skip").hidden=$("advance").hidden=n===3;
   $("direct-access").hidden=$("remember-row").hidden=n!==3;
   $("desktop-login").hidden=$("code-form").hidden=true;
@@ -757,6 +758,7 @@ async function authorizeDesktop(action){
   if(connecting)return;
   connecting=true;
   authDialog.querySelectorAll("button").forEach(b=>b.disabled=true);
+  $("yandex-code").readOnly=true;
   $("auth-error").textContent="Подключаемся…";
   try{
     const result=await action();
@@ -765,18 +767,40 @@ async function authorizeDesktop(action){
       $("use-existing").textContent="У меня есть токен";
       $("auth-error").textContent="";$("yandex-code").focus();
     }else if(result.account){showAccount(result);authDialog.close();}
-    else $("auth-error").textContent=result.message||"Нет доступа к Музыке.";
+    else {
+      $("auth-error").textContent=result.message||"Нет доступа к Музыке.";
+      if(result.inputError){
+        $("yandex-code").setAttribute("aria-invalid","true");
+        $("yandex-code").focus();
+        $("yandex-code").select();
+      }
+      if(result.restart){
+        $("code-form").hidden=true;
+        $("yandex-code").value="";
+      }
+    }
   }catch{$("auth-error").textContent="Не удалось подключиться. Повтори вход.";}
-  finally{connecting=false;authDialog.querySelectorAll("button").forEach(b=>b.disabled=false);}
+  finally{
+    connecting=false;
+    $("yandex-code").readOnly=false;
+    authDialog.querySelectorAll("button").forEach(b=>b.disabled=false);
+  }
 }
+$("yandex-code").oninput=()=>{
+  $("yandex-code").removeAttribute("aria-invalid");
+  if(!connecting)$("auth-error").textContent="";
+};
 $("yandex-start").onclick=()=>{
+  $("yandex-code").removeAttribute("aria-invalid");
   $("yandex-code").value=$("local-key").value="";
   void authorizeDesktop(()=>window.desktop.begin());
 };
 for(const [form,field,method] of [["desktop-login","local-key","login"],["code-form","yandex-code","finish"]]){
   $(form).onsubmit=e=>{
     e.preventDefault();
-    const value=$(field).value.trim();$(field).value="";
+    if(connecting)return;
+    const value=$(field).value.trim();
+    if(method==="login" || !/^[0-9\s\u200B\u2010\u2011-]+$/u.test(value))$(field).value="";
     void authorizeDesktop(()=>window.desktop[method](value,$("save-key").checked));
   };
 }

@@ -40,3 +40,72 @@ test('rejects token fragments, foreign origins, wrong state, malformed and stale
   assert.equal(c.calls,0);assert.ok((await c.oauth.finish(url)).account);
   await c.oauth.begin();c.oauth.cancel();assert.ok((await c.oauth.finish('0123456')).message);assert.equal(c.calls,1);
 });
+
+test('grouped codes keep every digit including leading zeros and integers beyond Number precision', async t => {
+  const values = [];
+  t.mock.method(globalThis,'fetch',async(url,{body}) => {
+    assert.equal(url,'https://oauth.yandex.ru/token');
+    values.push(body.get('code'));
+    return Response.json({access_token:'test-only',scope:'login:info music:api-public'});
+  });
+  const oauth=createOAuth(async()=>{},async()=>Response.json({account:{uid:'42'}}));
+  for (const [input,expected] of [
+    ['0012 3456\u00a07890\u202f1234','0012345678901234'],
+    ['9999999999999999','9999999999999999'],
+    ['1234-5678-9876-5432','1234567898765432'],
+    ['001 23 45','0012345'],
+  ]) {
+    await oauth.begin();
+    assert.ok((await oauth.finish(input)).account);
+    assert.equal(values.at(-1),expected);
+  }
+  assert.equal(values.length,4);
+});
+
+test('rejects arbitrary text without a request, preserves the attempt and never exchanges twice', async t => {
+  const pending=setup(t);
+  await pending.oauth.begin();
+  for (const input of ['123456','12345678','123456789012345','12345678901234567','text 0123456','0123456x','1234/567','123_4567','+0123456','']) {
+    assert.equal((await pending.oauth.finish(input)).inputError,true);
+  }
+  assert.equal(pending.calls,0);
+  const responses=await Promise.all([pending.oauth.finish('0123456'),pending.oauth.finish('0123456')]);
+  assert.ok(responses[0].account);
+  assert.equal(responses[1].restart,true);
+  assert.equal(pending.calls,1);
+});
+
+test('the ten-minute attempt expires without sending a stale code', async t => {
+  let now=100;
+  t.mock.method(Date,'now',()=>now);
+  const c=setup(t);
+  await c.oauth.begin();
+  now+=310000;
+  assert.ok((await c.oauth.finish('0123456')).account);
+  await c.oauth.begin();
+  now+=600000;
+  assert.equal((await c.oauth.finish('0123456')).restart,true);
+  assert.equal(c.calls,1);
+});
+
+test('distinguishes expired, rejected, network and Music errors without echoing provider data', async t => {
+  let response;
+  const oauth=createOAuth(async()=>{},async()=>Response.json({}, {status:403}));
+  t.mock.method(globalThis,'fetch',async()=>{if(!response)throw Error('offline');return response;});
+  for (const [body,status,pattern] of [
+    [{error:'invalid_grant'},400,/устарел/],
+    [{error:'bad_verification_code'},400,/отклонил формат/],
+    [{error:'invalid_client'},400,/настройки приложения/],
+    [{},429,/частоту/],
+    [null,0,/связи/],
+    [{access_token:'test-only',scope:'login:info'},200,/не предоставил/],
+    [{access_token:'test-only',scope:'music:api-public'},200,/API Яндекс Музыки/]
+  ]) {
+    response=body?Response.json({...body,error_description:'do not echo this'}, {status}):null;
+    await oauth.begin();
+    const result=await oauth.finish('1234567890123456');
+    assert.equal(result.restart,true);
+    assert.match(result.message,pattern);
+    assert.doesNotMatch(JSON.stringify(result),/test-only|do not echo|1234567890123456/);
+  }
+});
