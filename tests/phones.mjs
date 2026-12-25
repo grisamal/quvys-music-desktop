@@ -9,8 +9,14 @@ try{
   const origin=process.env.MUSIC_TEST_ORIGIN||'https://music.test';
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'de-DE',reducedMotion:'reduce',userAgent:`Mozilla/5.0 (${ua}) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1`});
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message.slice(0,150));});page.setDefaultTimeout(6000);
+  let searches=0;
   await page.route('**/*',async r=>{
     const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();
+    if(u.pathname==='/api/search'){
+      searches++;
+      const track={id:'21',title:'Очередь',artist:'Library',album:'Album',duration:120};
+      return r.fulfill({json:{artists:[{id:'31',title:'Library',artist:'Исполнитель'}],albums:[{id:'41',title:'Collection',artist:'Library'}],tracks:[track]}});
+    }
     if(u.pathname.startsWith('/api/'))return r.fulfill({json:{account:null,owned:[]}});
     if(process.env.MUSIC_TEST_ORIGIN)return r.continue();
     const res=await worker.fetch(new Request(u));return r.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
@@ -57,6 +63,26 @@ try{
   await page.evaluate(()=>localStorage.removeItem('quvys.installHint.v1'));
   await page.reload();await page.waitForFunction(()=>!!document.querySelector('#phone-more').onclick);
   assert.ok(await page.isHidden('#install-hint'));await page.click('#phone-more');assert.ok(await page.isHidden('#phone-install'));
+  await page.click('#phone-options [data-close]');
+  await page.fill('#query','Очередь');await page.press('#query','Enter');await page.waitForSelector('.track-row');
+  await page.click('#select-many');await page.click('.track-row');
+  await language('app-language','en');
+  assert.deepEqual(await page.locator('#catalog h2').allTextContents(),['Artists','Albums']);
+  assert.equal(await page.textContent('#track-heading'),'Tracks · Очередь');
+  assert.equal(await page.textContent('#tracks-note'),'1 track · Previews available');
+  assert.equal(await page.textContent('#bulk-menu'),'Actions · 1');
+  assert.equal(await page.getAttribute('.row-more','aria-label'),'Actions · Очередь');
+  assert.equal(await page.getAttribute('.track-row','aria-pressed'),'true');
+  assert.equal(await page.textContent('.track-name'),'Очередь');
+  assert.equal(await page.textContent('.artists strong'),'Library');
+  assert.equal(await page.textContent('.artists small'),'Artist');
+  await page.click('#phone-more');
+  assert.equal((await page.textContent('[data-trigger="shuffle"]')).trim(),'Shuffle');
+  await page.click('#phone-options [data-close]');
+  await page.fill('#filter','nonexistent');await language('app-language','ja');
+  assert.equal(await page.inputValue('#filter'),'nonexistent');
+  assert.match(await page.textContent('.empty-line'),/[ぁ-んァ-ン]/);
+  assert.equal(searches,1,'switching languages must not send another search');
   await page.close();
  }
  assert.deepEqual(errors,[]);console.log('Passed',sizes,'language / layout cases, iPhone & Android help, guest, menu, storage and reload');

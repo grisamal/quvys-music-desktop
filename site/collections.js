@@ -22,6 +22,7 @@ export function collections({state, button, text, notify, select, renderTracks, 
     $('bulk-menu').disabled = !checked.size;
     $('pick-all').textContent = checked.size ? uiText('Снять выбор') : uiText('Выбрать все');
   }
+  document.addEventListener('quvyslanguage', bulk);
   function reset() { selecting = false; checked.clear(); bulk(); }
   function refresh() {
     reset();
@@ -30,7 +31,7 @@ export function collections({state, button, text, notify, select, renderTracks, 
       if (item) {
         state.selected = item;
         state.tracks = item.tracks;
-        setTrackHeader(item, plural(item.tracks.length)+uiText(' · На устройстве'));
+        setTrackHeader(item);
         renderTracks();
       } else {
         state.selected = null; state.tracks = []; $('tracks').hidden = true;

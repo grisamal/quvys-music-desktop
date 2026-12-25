@@ -14,16 +14,23 @@ test('every shipped dictionary covers the source labels and preserves slots',asy
   const keys=new Set();
   const html=await readFile('site/index.html','utf8');
   for (const m of html.matchAll(/>([^<>]*[А-Яа-яЁё][^<>]*)<|(?:content|placeholder|title|aria-label)="([^"]*[А-Яа-яЁё][^"]*)"/g))keys.add((m[1]||m[2]).trim());
-  for (const file of ['app','collections','login','player','radio','library']) {
+  // Include dynamic labels, error messages, search headings and mobile instructions.
+  const nonLabels = new Set(['ё','е','В кроличьей норе']); // song normalization and the original playlist name
+  for (const file of ['app','collections','login','player','radio','library','mobile']) {
     const code=await readFile('site/'+file+'.js','utf8');
-    for(const m of code.matchAll(/uiText\((['"])(.*?)\1/g))if(/[А-Яа-яЁё]/.test(m[2])) keys.add(m[2].trim());
+    for(const m of code.matchAll(/(['"])(.*?)\1/g)){
+      const key=m[2].trim();
+      if(/[А-Яа-яЁё]/.test(key) && !nonLabels.has(key)) keys.add(key);
+    }
   }
-  const mobile=await readFile('site/mobile.js','utf8');
-  for(const m of mobile.matchAll(/'([^'\n]*[А-Яа-яЁё][^'\n]*)'/g))keys.add(m[1]);
-  assert.ok(keys.size>210);
+  assert.ok(keys.size>320);
   for(const lang of Object.keys(languages).filter(l=>l!=='ru')){
     const d=(await import('../site/lang-'+lang+'.js')).default;
-    for(const key of keys){assert.ok(d[key]?.trim(),lang+': '+key);assert.deepEqual(d[key].match(/\{\w+\}/g)?.sort(),key.match(/\{\w+\}/g)?.sort());}
+    for(const key of keys){
+      assert.ok(d[key]?.trim(),lang+': '+key);
+      assert.doesNotMatch(d[key],/[А-Яа-яЁё]/,lang+': '+key);
+      assert.deepEqual(d[key].match(/\{\w+\}/g)?.sort(),key.match(/\{\w+\}/g)?.sort());
+    }
   }
 });
 test('home screen assets and public cache',async()=>{

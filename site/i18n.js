@@ -32,6 +32,17 @@ export function trackCount(count, language=locale) {
   return value+(words.length===1?'':' ')+name;
 }
 const bindings=[];
+// Remember source labels, never infer them from the previous translation. Replacing
+// the text node (for example with an artist name) also removes its binding.
+const labels = new WeakMap();
+export function setLabel(element, source) {
+  const render = typeof source === 'function' ? source : () => translate(source);
+  const node = document.createTextNode(render());
+  labels.set(node, render);
+  element.setAttribute('data-localized', '');
+  element.replaceChildren(node);
+  return element;
+}
 // Capture the original HTML once, before any account or song data is rendered.
 function bindTemplate() {
   const walker=document.createTreeWalker(document.documentElement,NodeFilter.SHOW_TEXT);
@@ -64,23 +75,14 @@ async function apply(choice,save=false) {
   const next=resolveLanguage(choice,[...(navigator.languages||[]),navigator.language]);
   const nextDict=next==='ru'?{}:(await import('./lang-'+next+'.js'+new URL(import.meta.url).search)).default;
   if(ticket!==sequence)return;
-  // Only application-owned controls may be retranslated in place. Never scan names, files or lyrics.
-  const reverse=new Map();
-  for(const [source,value] of Object.entries(dictionary))if(!reverse.has(value))reverse.set(value,source);
-  const fixed=[];
-  for (const el of document.querySelectorAll('#login-note,#return-step,#paste-step,#connect-local,#guest,#yandex-start,#auth-error,#permissions,#select-many,#pick-all,#hero-title,#collection-note,#now-title,#now-artist,#stage-source,#play,#stage-play,#mute,#repeat,#wave,#like,#dislike,#stage-like,#stage-dislike,#words-play')) {
-    for(const attr of ['title','aria-label']) {
-      const current=el.getAttribute(attr);
-      if(current)fixed.push(()=>el.setAttribute(attr,translate(reverse.get(current)??current)));
-    }
-    if (el.children.length || ['stage-source','now-title','now-artist'].includes(el.id) && !document.getElementById('expand-player').disabled)continue;
-    const current=el.textContent;
-    if(current)fixed.push(()=>{el.textContent=translate(reverse.get(current)??current);});
-  }
   selected=choice;locale=next;dictionary=nextDict;
   numbers=new Intl.NumberFormat(locale);rules=new Intl.PluralRules(locale);
   document.documentElement.lang=locale==='zh'?'zh-Hans':locale;
-  for (const update of [...bindings,...fixed])update();
+  for (const update of bindings) update();
+  for (const element of document.querySelectorAll('[data-localized]')) {
+    const node=element.firstChild, render=labels.get(node);
+    if (render) node.data=render();
+  }
   reflect();window.desktop?.setLanguage?.(locale);
   if(save)try{localStorage.setItem(key,choice);}catch{}
   document.dispatchEvent(new Event('quvyslanguage'));

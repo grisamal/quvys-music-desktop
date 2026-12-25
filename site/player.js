@@ -68,6 +68,7 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
     $("wave").setAttribute("aria-label", waveActive ? uiText("Приостановить мою волну") : uiText("Моя волна"));
     open.disabled = !state.queue[state.current];
     if (!stage.open) return;
+    $('stage-source').textContent = state.wave ? uiText('Моя волна') : state.queueTitle || uiText('Сейчас играет');
     $("stage-play").firstElementChild.textContent = paused ? "play_arrow" : "pause";
     $("stage-play").ariaLabel = paused ? uiText("Воспроизвести") : uiText("Пауза");
     $("stage-play").disabled = $("play").disabled;
@@ -87,7 +88,6 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
     if (displayed !== track) {
       seeking = false;
       $("stage-title").textContent = track.title;
-      $("stage-source").textContent = state.wave ? uiText("Моя волна") : state.queueTitle || uiText("Сейчас играет");
       const small = track.art || "";
       const large = small.replace(/\/100x100(?=\/|\?|$)/, "/600x600");
       art.hidden = !large;

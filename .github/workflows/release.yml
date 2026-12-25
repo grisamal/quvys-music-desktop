@@ -15,7 +15,7 @@ jobs:
             target: --win --x64
           - os: ubuntu-22.04
             target: --linux --x64
-          - os: macos-15
+          - os: macos-26
             target: --mac --x64 --arm64
     runs-on: ${{ matrix.os }}
     steps:
@@ -56,9 +56,9 @@ jobs:
 
           [Открыть в браузере](https://music-yandex.duckdns.org/) · [Установка](https://github.com/quvys/quvys-music-desktop#установка) · [Вход в Яндекс](https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md)
 
-          Выбирайте язык прямо на экране входа. На телефоне второстепенные действия собраны в меню •••. Там же — инструкция для iPhone и Android.
+          Выбирайте язык прямо на экране входа. На телефоне откройте меню •••, чтобы добавить плеер на главный экран iPhone или Android. При смене языка обновляются и открытые результаты поиска. Запрос, фильтр и выбранные треки сохраняются.
 
-          Choose from eight interface languages. Open the mobile menu for Home Screen instructions tailored to your device.
+          Choose from eight languages on the sign-in screen. On iPhone and Android, open the ••• menu for Home Screen instructions. Search results now switch languages in place, keeping your query, filter and track selection.
 
           ![Quvys Music](https://raw.githubusercontent.com/quvys/quvys-music-desktop/main/desktop.png)
 

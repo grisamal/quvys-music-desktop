@@ -1,4 +1,4 @@
-import { translate as uiText, locale as uiLanguage, trackCount } from './i18n.js';
+import { translate as uiText, locale as uiLanguage, trackCount, setLabel } from './i18n.js';
 import { setupMobile } from './mobile.js';
 import { discover, heard, learn } from "./radio.js";
 import { animateWave } from "./visual.js";
@@ -86,7 +86,9 @@ async function requestJson(path, { background = false, ...options } = {}) {
     sessionExpired();
   }
   if (!response.ok) {
-    const error = new Error(uiText(result.message) || uiText("Сайт не смог загрузить данные. Попробуй ещё раз."));
+    const source = result.message || "Сайт не смог загрузить данные. Попробуй ещё раз.";
+    const error = new Error(uiText(source));
+    error.source = source;
     error.status = response.status;
     error.code = result.code;
     throw error;
@@ -247,9 +249,27 @@ function renderLibrary() {
   $("collection-note").hidden = !$("collection-note").textContent;
 }
 
-function setTrackHeader(item, message) {
+function trackSummary() {
+  const item = state.selected;
+  if (!item) return '';
+  const count = item.key === 'likes' ? state.likes.length : state.tracks.length;
+  if (item.local) return plural(count) + uiText(' · На устройстве');
+  if (item.key === 'search' && !count) return uiText('По этому запросу треков нет');
+  if (!count) return uiText('Пока нет доступных треков');
+  return plural(count) + (state.account ? '' : uiText(' · Доступные фрагменты'));
+}
+
+function selectionTitle(item) {
+  if (item.key === 'likes') return uiText('Мне нравится');
+  if (item.key === 'wave') return uiText('Моя волна');
+  if (item.key === 'search') return uiText('Треки · ') + item.q;
+  return item.title;
+}
+
+function setTrackHeader(item, message = trackSummary) {
+  item.title = selectionTitle(item);
   $("track-heading").textContent = item.title;
-  $("tracks-note").textContent = message;
+  setLabel($("tracks-note"), message);
   $("open-playlist").hidden = !item.url;
   if(item.url) $("open-playlist").href = item.url;
   $('add-files').hidden = !item.local;
@@ -278,7 +298,7 @@ async function select(item, prefetched = null) {
   $("track-tools").hidden = true;
   $("more-tracks").hidden = true;
   $("track-list").replaceChildren();
-  setTrackHeader(item, uiText("Загружаем треки…"));
+  setTrackHeader(item, 'Загружаем треки…');
   renderLibrary();
   if (item.key !== "wave" && item.key !== "search") $("tracks").scrollIntoView({ block: "start", behavior: "instant" });
   if (item.key !== "wave" && item.key !== "search") $("track-heading").focus({ preventScroll: true });
@@ -287,7 +307,7 @@ async function select(item, prefetched = null) {
       const first = await moreWave(item, [], () => request === state.selectionRequest);
       if (request !== state.selectionRequest) return;
       state.tracks = first;
-      setTrackHeader(item, uiText("Персональные рекомендации Яндекс Музыки"));
+      setTrackHeader(item, 'Персональные рекомендации Яндекс Музыки');
       renderTracks();
       if (state.tracks.length && item.startRequest === state.playbackRequest) void playSelection(0);
       return;
@@ -307,13 +327,11 @@ async function select(item, prefetched = null) {
       state.selected = { ...data.info, key: item.key };
       state.tracks = data.tracks;
     }
-    const count = state.selected.key === "likes" ? state.likes.length : state.tracks.length;
-    const message = item.local ? plural(count)+uiText(' · На устройстве') : count ? plural(count) + (!state.account ? uiText(" · Доступные фрагменты") : "") : uiText("Пока нет доступных треков");
-    setTrackHeader(state.selected, message);
+    setTrackHeader(state.selected);
     renderTracks();
   } catch (error) {
     if (request === state.selectionRequest) {
-      setTrackHeader(item, error.message);
+      setTrackHeader(item, error.source || error.message);
       if (item.key === "wave") notify(error.message);
     }
   }
@@ -365,6 +383,7 @@ function setPlayingLabel() {
   $("words-play").replaceChildren(icon(paused ? "play_arrow" : "pause"));
   $("play").replaceChildren(icon(paused ? "play_arrow" : "pause"));
   $("play").ariaLabel = paused ? uiText("Воспроизвести") : uiText("Пауза");
+  $('words-play').ariaLabel = $('play').ariaLabel;
   $("play").title = $("play").ariaLabel;
   player?.controls();
 }
@@ -373,8 +392,13 @@ function setPlayer(track = null) {
   updateActions(track);
   if ($('words').open && track?.filename) $('words').close();
   if ($("words").open && track && track.id !== wordsId) void loadWords(track);
-  $("now-title").textContent = track?.title || uiText("Трек не выбран");
-  $("now-artist").textContent = track ? track.artist : uiText("Выбери музыку из плейлиста");
+  if (track) {
+    $('now-title').textContent = track.title;
+    $('now-artist').textContent = track.artist;
+  } else {
+    setLabel($('now-title'), 'Трек не выбран');
+    setLabel($('now-artist'), 'Выбери музыку из плейлиста');
+  }
   $("now-cover").hidden = !track?.art;
   if (track?.art) $("now-cover").src = track.art;
   else $("now-cover").removeAttribute("src");
@@ -557,7 +581,7 @@ function failed(attempt) {
   resetAudio(audio);
   $("play").disabled = false;
   if (retry < maxRetries) {
-    $("now-artist").textContent = uiText('Повтор загрузки')+' · '+(retry+1)+' / '+maxRetries;
+    setLabel($('now-artist'), () => uiText('Повтор загрузки')+' · '+(retry+1)+' / '+maxRetries);
     setTimeout(() => {
       if (request === state.playbackRequest) void playIndex(index, null, retry + 1, skipped, position);
     }, 500 * (retry + 1));
@@ -595,7 +619,7 @@ async function playIndex(index, prepared = null, retry = 0, skipped = 0, positio
     if (!result) {
       setPlayer(track);
       $("play").disabled = true;
-      $("now-artist").textContent = uiText("Загружаем аудио…");
+      setLabel($('now-artist'), 'Загружаем аудио…');
       setTimeline();
       if (state.tracks.length) renderTracks();
       result = await streamFor(track, Boolean(state.account), { signal: attempt.controller.signal });
@@ -615,7 +639,8 @@ async function playIndex(index, prepared = null, retry = 0, skipped = 0, positio
       }
     }
     $("preview-label").hidden = !result.preview;
-    $("now-artist").textContent = [track.artist, result.preview ? uiText("Фрагмент") : ""].filter(Boolean).join(" · ");
+    if (result.preview) setLabel($('now-artist'), () => [track.artist, uiText('Фрагмент')].filter(Boolean).join(' · '));
+    else $('now-artist').textContent = track.artist;
     if ("mediaSession" in navigator && "MediaMetadata" in window) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title, artist: track.artist, album: track.album,
@@ -651,6 +676,8 @@ async function playIndex(index, prepared = null, retry = 0, skipped = 0, positio
 function playSelection(index) {
   state.resumeAt = 0;
   state.queueTitle = state.selected?.title;
+  state.queueSource = ['likes','wave','search'].includes(state.selected?.key)
+    ? {key:state.selected.key, q:state.selected.q} : null;
   state.queue = [...state.tracks];
   state.wave = state.selected?.key === "wave" ? state.selected : null;
   state.queueIsLikes = state.selected?.key === "likes";
@@ -662,6 +689,7 @@ function playSelection(index) {
 function queueNext(tracks) {
   if(!currentTrack()) {
     state.queue=tracks.map(metadata);state.current=0;state.queueTitle=uiText('Очередь');
+    state.queueSource={key:'queue'};
     state.resumeAt=0;state.queueIsLikes=false;state.wave=null;
     setPlayer(currentTrack());setTimeline();
   } else {
@@ -689,7 +717,7 @@ function profileChanged() {
   profileScope=scope;
   if(state.queue.length) {
     state.playbackRequest++;clearAttempt();cancelPreparation();resetAudio(audio);
-    state.current=-1;state.queue=[];state.wave=null;state.queueIsLikes=false;
+    state.current=-1;state.queue=[];state.wave=null;state.queueIsLikes=false;state.queueSource=null;
     listening=null;state.resumeAt=0;setPlayer();setTimeline();
   }
   void library.load(scope);
@@ -703,7 +731,7 @@ function profileChanged() {
     state.resumeAt=saved.position || 0;
     setPlayer(currentTrack());
     setTimeline();
-    if (state.resumeAt) $('now-artist').textContent=uiText('Продолжить с ')+time(state.resumeAt)+' · '+currentTrack().artist;
+    if (state.resumeAt) showResume(state.resumeAt);
   } catch { /* Invalid or expired local snapshot. */ }
 }
 window.addEventListener('pagehide',()=>rememberQueue(true));
@@ -933,6 +961,7 @@ $("more-tracks").addEventListener("click", async () => {
       current.page++;
       current.more = data.more;
       state.tracks.push(...data.tracks);
+      setLabel($('tracks-note'), trackSummary);
     }
     if (state.selected?.key === "likes" && filteredTracks().length <= state.displayLimit) await expandLikes();
     if (state.selected) {
@@ -952,11 +981,16 @@ $("play-all").addEventListener("click", () => {
 $("play").addEventListener("click", () => void toggle());
 $("next").addEventListener("click", () => void next());
 $("previous").addEventListener("click", previous);
+function showResume(position) {
+  const artist = currentTrack().artist;
+  setLabel($('now-artist'), () => uiText('Продолжить с ')+time(position)+' · '+artist);
+}
+
 function seekTo(position) {
   if (Number.isFinite(audio.duration)) audio.currentTime=position;
   else if (!audio.hasAttribute('src') && currentTrack()) {
     state.resumeAt=position;
-    $('now-artist').textContent=uiText('Продолжить с ')+time(position)+' · '+currentTrack().artist;
+    showResume(position);
     setTimeline();rememberQueue(true);
   }
 }
@@ -1075,7 +1109,7 @@ function updateActions(track=currentTrack()) {
     el.disabled=!track || !!track.filename || ratingPending;
     const on=!!track && ratings[kind].has(track.id.split(":")[0]);
     el.setAttribute("aria-pressed",String(on));
-    el.title=kind==="likes" ? (on?uiText("Убрать из любимых"):uiText("Мне нравится")) : (on?uiText("Снова рекомендовать"):uiText("Не рекомендовать"));
+    el.title=kind==="likes" ? (on?uiText("Убрать из любимых"):uiText("Добавить в любимые")) : (on?uiText("Снова рекомендовать"):uiText("Не рекомендовать"));
     el.setAttribute("aria-label",el.title);
   }
 }
@@ -1122,7 +1156,7 @@ async function rate(kind) {
       const rows=await likesBatch(0,ids);
       if (selected===state.selected) {
         state.likes=ids; state.likesOffset=Math.min(50,ids.length); state.tracks=rows;
-        setTrackHeader(selected,plural(ids.length)); renderTracks();
+        setTrackHeader(selected); renderTracks();
       }
     }
   } catch(e) { notify(e.message); }
@@ -1195,18 +1229,20 @@ $("global").onsubmit=async e=>{
   state.selectionRequest++;
   $("clear-search").hidden=$("results").hidden=false;
   $("hero").hidden=$("tracks").hidden=document.querySelector(".collection").hidden=true;
-  $("catalog").replaceChildren(text("p",uiText("Ищем музыку…")));
+  $("catalog").replaceChildren(setLabel(document.createElement('p'), 'Ищем музыку…'));
   window.scrollTo({top:0});
   try {
     const data=await api("search",{q});
     if (serial!==searchSerial) return;
     $("catalog").replaceChildren();
-    for (const [key,label] of [["artists",uiText("Исполнители")],["albums",uiText("Альбомы")],["playlists",uiText("Плейлисты")]]) {
+    for (const [key,label] of [['artists','Исполнители'],['albums','Альбомы'],['playlists','Плейлисты']]) {
       if (!data[key]?.length) continue;
       const rail=text("div","","rail "+key);
       for (const item of data[key]) {
         const card=button("result-card");
-        card.append(tile(item.art),text("strong",item.title),text("small",item.artist || uiText("Плейлист")));
+        const subtitle = key === 'artists' ? setLabel(document.createElement('small'),'Исполнитель')
+          : item.artist ? text('small',item.artist) : setLabel(document.createElement('small'),key==='albums'?'Альбом':'Плейлист');
+        card.append(tile(item.art),text('strong',item.title),subtitle);
         card.onclick=async()=>{
           if (key==="playlists") return select({...item,catalog:true});
           const request=++state.selectionRequest;
@@ -1221,13 +1257,12 @@ $("global").onsubmit=async e=>{
         };
         rail.append(card);
       }
-      $("catalog").append(text("h2",label),rail);
+      $("catalog").append(setLabel(document.createElement('h2'),label),rail);
     }
     const info={key:"search",q,page:0,more:data.more,catalog:true,title:uiText("Треки · ")+q,url:"https://music.yandex.ru/search?text="+encodeURIComponent(q)};
     await select(info,{info,tracks:data.tracks});
     window.scrollTo({top:0});
-    if (!data.tracks.length) $("tracks-note").textContent=uiText("По этому запросу треков нет");
-  } catch(error) { if (serial===searchSerial) $("catalog").textContent=error.message; }
+  } catch(error) { if (serial===searchSerial) setLabel($('catalog'), error.source || error.message); }
 };
 
 let wordsId=null, lines=[], highlighted=-1, follow=true;
@@ -1246,7 +1281,7 @@ function syncWords(force=false) {
 async function loadWords(track) {
   wordsId=track.id; lines=[]; highlighted=-1; follow=true;
   $("song").textContent=track.title; $("performer").textContent=track.artist;
-  $("lines").textContent=uiText("Ищем текст…"); $("follow").hidden=true;
+  setLabel($('lines'),'Ищем текст…'); $("follow").hidden=true;
   $("words-play").replaceChildren(icon(audio.paused?"play_arrow":"pause"));
   try {
     const result=await api("lyrics",{id:track.id});
@@ -1264,9 +1299,12 @@ async function loadWords(track) {
     lines.sort((a,b)=>a.at-b.at);
     $("lines").replaceChildren(...lines.map(line=>line.el));
     $("lines").scrollTop=0;
-    if (!lines.length) $("lines").textContent=result.instrumental?uiText("Инструментальная композиция"):result.plain || uiText("Текст недоступен");
+    if (!lines.length) {
+      if (result.instrumental || !result.plain) setLabel($('lines'),result.instrumental?'Инструментальная композиция':'Текст недоступен');
+      else $('lines').textContent = result.plain;
+    }
     $("follow").hidden=!lines.length; syncWords(true);
-  } catch(error) {if (wordsId===track.id) $("lines").textContent=error.message;}
+  } catch(error) {if (wordsId===track.id) setLabel($('lines'), error.source || error.message);}
 }
 $("lyrics").onclick=()=>{if(currentTrack()){$("words").showModal();void loadWords(currentTrack());}};
 $("words").onclose=()=>{wordsId=null;lines=[];};
@@ -1280,7 +1318,7 @@ void restoreAccount().then(()=>{
     $('token-return').hidden=false;
   } else if (!state.account && (!preference.get('quvys.welcome.3') || returnedFromLogin)) {
     openAuth(Boolean(returnedFromLogin));
-    if(returnedFromLogin) $('auth-error').textContent=state.identity ? uiText('Яндекс ID подключён. Доступ к коллекции пока не предоставлен.') : uiText('Вход не завершён. Попробуй другой способ.');
+    if(returnedFromLogin) setLabel($('auth-error'),state.identity ? 'Яндекс ID подключён. Доступ к коллекции пока не предоставлен.' : 'Вход не завершён. Попробуй другой способ.');
   }
 });
 
@@ -1291,13 +1329,16 @@ window.desktop?.onControl(id=>$(id)?.click());
 window.desktop?.onMode(on=>{document.body.classList.toggle("compact",on);if(on)$("stage").close();});
 $("mini").onclick=()=>window.desktop.mini();
 $("screen").onclick=()=>desktop ? window.desktop.fullscreen() : (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(()=>notify(uiText('Полноэкранный режим недоступен.')));
-$("repeat").onclick=()=>{
-  loop=(loop+1)%3;
+function showRepeat(){
   $("repeat").classList.toggle('one',loop===2);
   $("repeat").setAttribute("aria-pressed",String(loop!==0));
   $("repeat").title=[uiText("Без повтора"),uiText("Повтор плейлиста"),uiText("Повтор трека")][loop];
   $('repeat').ariaLabel=$('repeat').title;
   $('phone-repeat').textContent=$('repeat').title;
+}
+$("repeat").onclick=()=>{
+  loop=(loop+1)%3;
+  showRepeat();
   notify($("repeat").title);cancelPreparation();prepareNext();
 };
 $("shuffle").onclick=()=>{
@@ -1348,7 +1389,7 @@ for(const el of [audio,standby]){
     standby.play().catch(()=>stopBlend());
   });
 }
-const bands=[[uiText("Бас"),120,"lowshelf"],[uiText("Середина"),980,"peaking"],[uiText("Высокие"),6000,"highshelf"]];
+const bands=[['Бас',120,'lowshelf'],['Середина',980,'peaking'],['Высокие',6000,'highshelf']];
 let ctx,filters=[],analyser;
 function initSound(){
   if(!ctx){
@@ -1376,7 +1417,7 @@ $("equalize").onclick=()=>{
     const label=document.createElement("label"),range=document.createElement("input"),value=document.createElement("span");
     range.type="range";range.min=-12;range.max=12;range.value=filters[i].gain.value;
     range.oninput=()=>{filters[i].gain.setTargetAtTime(+range.value,ctx.currentTime,.025);value.textContent=range.value+uiText(" дБ");preference.set("eq"+i,range.value);};
-    range.oninput();label.append(title,range,value);body.append(label);
+    range.oninput();label.append(uiText(title),range,value);body.append(label);
   });
   const fade=document.createElement("input"),option=document.createElement("label");
   fade.type="checkbox";fade.checked=preference.get("fade")==="1";
@@ -1393,10 +1434,11 @@ $("volume").addEventListener("input",()=>preference.set("volume",$("volume").val
 document.addEventListener('quvyslanguage',()=>{
   demo.label=uiText('Пример');
   choices=makeChoices();drawSettings();renderLibrary();
-  if (state.selected?.key==='likes') $('track-heading').textContent=uiText('Мне нравится');
-  if (state.selected?.key==='wave') $('track-heading').textContent=uiText('Моя волна');
-  if (state.selected?.key==='search') $('track-heading').textContent=uiText('Треки · ')+state.selected.q;
-  if (state.selected?.local) $('tracks-note').textContent=plural(state.tracks.length)+uiText(' · На устройстве');
-  $('phone-repeat').textContent=$('repeat').title;
-  setVolumeLabel();setPlayingLabel();
+  if (state.selected && !$('tracks').hidden) {
+    state.selected.title = selectionTitle(state.selected);
+    $('track-heading').textContent = state.selected.title;
+    renderTracks();
+  }
+  if (state.queueSource) state.queueTitle=state.queueSource.key==='queue' ? uiText('Очередь') : selectionTitle(state.queueSource);
+  showRepeat();updateActions();setVolumeLabel();setPlayingLabel();
 });
