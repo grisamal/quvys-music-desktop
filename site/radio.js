@@ -13,6 +13,23 @@ function recording(track) {
 const artistKey = t => normalize(t.artist?.split(',')[0]);
 const preferences = new Map();
 const profileKey = uid => 'quvys.wave.artists.'+uid;
+// Ranking sees every change immediately. Persist just the latest lists once
+// the user stops skipping, or synchronously when the player is hidden.
+const pending = new Map();
+let saveTimer;
+function saveLater(key, write) {
+  pending.set(key,write);
+  clearTimeout(saveTimer);
+  if (globalThis.document?.hidden) flushRadio();
+  else saveTimer=setTimeout(flushRadio,400);
+}
+export function flushRadio() {
+  clearTimeout(saveTimer);
+  for (const write of pending.values()) {
+    try { write(); } catch { /* Continue with the in-memory values. */ }
+  }
+  pending.clear();
+}
 function weights(uid) {
   if (!preferences.has(uid)) {
     let values;
@@ -30,7 +47,7 @@ export function learn(uid, track, weight) {
   data.delete(artist);
   data.set(artist,Math.min(4,Math.max(-4,score)));
   while (data.size > 160) data.delete(data.keys().next().value);
-  try { localStorage.setItem(profileKey(uid),JSON.stringify([...data])); } catch { /* in-memory fallback */ }
+  saveLater(profileKey(uid),()=>localStorage.setItem(profileKey(uid),JSON.stringify([...data])));
 }
 
 // Preserve provider order as a prior. Limit local reshuffling to a small page,
@@ -79,10 +96,11 @@ export function heard(uid, track) {
   const rows = recent(uid).filter(row => row.id !== id && (!song || row.song !== song));
   rows.push({id, song});
   const saved = rows.slice(-maxRecent);
-  try {
+  memory.set(uid,saved);
+  saveLater(keyFor(uid),()=>{
     localStorage.setItem(keyFor(uid), JSON.stringify(saved));
     memory.delete(uid);
-  } catch { memory.set(uid, saved); }
+  });
 }
 
 export function freshTracks(tracks, queue, uid, disliked) {

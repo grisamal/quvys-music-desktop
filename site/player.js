@@ -2,7 +2,7 @@ import { setupSleeve } from './sleeve.js';
 import { translate as uiText } from './i18n.js';
 const $ = id => document.getElementById(id);
 
-export function setupPlayer({state, getAudio, playIndex, previous, next, toggle, time, seekTo}) {
+export function setupPlayer({state, getAudio, playIndex, previous, next, toggle, time, seekTo, timeline, isPaused}) {
   const stage = $("stage"), sleeve = $("sleeve");
   const seek = $("stage-seek"), list = $("stage-queue"), open = $("expand-player");
   function setText(node,value) {
@@ -12,7 +12,6 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
   let listedQueue, currentRow;
   const covers = setupSleeve(sleeve, $('stage-glow'), direction => {
     if (direction > 0) return next();
-    if (state.current > 0) return playIndex(state.current - 1);
     return previous();
   }, () => stage.close());
   function goForward() { covers.move(1); }
@@ -63,19 +62,24 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
     if (!stage.open) return;
     const moreLikes = state.queueIsLikes && state.queueOffset < state.queueLikes.length;
     const track = state.queue[state.current+1] || (!state.wave && !moreLikes ? state.queue[0] : null);
-    if (!sleeve.hidden) covers.show(state.queue[state.current-1],state.queue[state.current],track);
+    if (!sleeve.hidden) {
+      const {queue,current}=state;
+      const nearby=navigator.connection?.saveData ? [] : [2,-2,3,4].map(delta=>{
+        const i=current+delta;
+        return queue[i] || (!state.wave && !moreLikes && i>=queue.length ? queue[i%queue.length] : null);
+      });
+      covers.show(queue[current-1],queue[current],track,nearby);
+    }
     setText($("stage-upnext").querySelector("strong"), track
       ? [track.title, track.artist].filter(Boolean).join(" · ") : state.wave ? uiText("Моя волна") : uiText("Мне нравится"));
     queue();
   }
   function progress() {
     if (!stage.open || seeking) return;
-    const a = getAudio();
-    const loaded=Number.isFinite(a.duration) && a.duration>0;
-    const length = loaded ? a.duration : state.queue[state.current]?.duration || 0;
-    seek.disabled = !length || (!loaded && a.hasAttribute('src'));
-    seek.max = length || 1;
-    seek.value = a.currentTime || state.resumeAt || 0;
+    const {duration,position}=timeline();
+    seek.disabled = !duration;
+    seek.max = duration || 1;
+    seek.value = position;
     paintTime();
   }
   function paintTime() {
@@ -86,7 +90,7 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
     seek.style.setProperty("--progress", (100 * seek.value / seek.max) + "%");
   }
   function controls() {
-    const paused = getAudio().paused;
+    const paused = isPaused();
     const waveActive = state.wave && !paused && !getAudio().ended;
     setText($("wave").firstElementChild, waveActive ? "pause" : "play_arrow");
     $("wave").setAttribute("aria-label", waveActive ? uiText("Приостановить мою волну") : uiText("Моя волна"));

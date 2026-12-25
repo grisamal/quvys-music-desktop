@@ -7,8 +7,8 @@ import {manualTokenUrl,legacyTokenUrl} from '../oauth.mjs';
 const {_electron} = await import(process.env.QUVYS_PLAYWRIGHT || 'playwright');
 const profile=await mkdtemp(join(tmpdir(),'quvys-test-'));
 const executablePath=process.env.QUVYS_EXECUTABLE || (await import('electron')).default;
-// Four seconds of silent 16-bit mono PCM. No account or remote catalog needed.
-const wav=Buffer.alloc(44+64000);
+// Silent 16-bit mono PCM, long enough to test the tray's ten-second steps.
+const wav=Buffer.alloc(44+24*16000);
 wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);
 wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
 wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);
@@ -63,8 +63,9 @@ try {
   await page.click('.side-playlist');
   const picker=page.waitForEvent('filechooser');
   await page.click('#add-files');
-  await (await picker).setFiles({name:'Тест — Тишина.wav',mimeType:'audio/wav',buffer:wav});
-  assert.equal(await page.locator('.track-time').textContent(),'0:04');
+  await (await picker).setFiles(['Тишина','Второй'].map(title=>({name:`Тест — ${title}.wav`,mimeType:'audio/wav',buffer:wav})));
+  await page.locator('.track-time').nth(1).waitFor();
+  assert.equal(await page.locator('.track-time').first().textContent(),'0:24');
   const saved=join(profile,'original.wav');
   await app.evaluate(({session},path)=>{
     globalThis.downloadResult=new Promise(resolve=>{
@@ -95,6 +96,22 @@ try {
   await page.click('#mini');
   await page.waitForSelector('body.compact');
   await page.waitForFunction(()=>innerWidth<=550 && innerHeight<=200);
+  const playing=title=>page.waitForFunction(title=>{
+    const a=document.querySelector('#audio');
+    return document.querySelector('#now-title').textContent===title && !a.paused && a.currentTime>.05 && a.duration===24;
+  },title);
+  await page.click('#next');await playing('Второй');
+  await page.click('#play');await page.fill('#seek','12');
+  const pausedAt=p=>page.waitForFunction(p=>{
+    const a=document.querySelector('#audio');return a.paused && !a.seeking && Math.abs(a.currentTime-p)<.1;
+  },p);
+  await pausedAt(12);
+  const control=id=>app.evaluate(({BrowserWindow},id)=>BrowserWindow.getAllWindows()[0].webContents.send('control',id),id);
+  await control('seekbackward');await pausedAt(2);
+  await control('seekforward');await pausedAt(12);
+  await page.click('#previous');await playing('Тишина');
+  await control('next');await playing('Второй');
+  await control('previous');await playing('Тишина');
   await page.click('#mini');
   await page.waitForSelector('body:not(.compact)');
   assert.deepEqual(errors,[]);

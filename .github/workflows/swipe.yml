@@ -6,6 +6,8 @@ on:
     paths:
       - 'site/**'
       - 'tests/swipe.mjs'
+      - 'tests/artwork.mjs'
+      - 'tests/media-session.mjs'
       - 'tests/volume.mjs'
       - '.github/workflows/swipe.yml'
 permissions:
@@ -30,6 +32,10 @@ jobs:
           echo "QUVYS_PLAYWRIGHT=$RUNNER_TEMP/mobile/node_modules/playwright-core/index.mjs" >> "$GITHUB_ENV"
       - name: Check swipes with delayed track and audio responses
         run: node tests/swipe.mjs
+      - name: Check predecoded and delayed cover art during transitions
+        run: node tests/artwork.mjs
+      - name: Check system media commands and the mobile menu with silent audio
+        run: node tests/media-session.mjs
       - name: Check mobile layouts and installation hints
         run: node tests/phones.mjs
       - name: Check touch volume controls and system-only volume

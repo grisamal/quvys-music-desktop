@@ -78,8 +78,11 @@ else{
       const menus={"ru": ["Открыть", "Пауза / Продолжить", "Дальше", "Назад", "Свернуть в трей", "Выйти"], "en": ["Open", "Play / Pause", "Next", "Previous", "Minimize to tray", "Quit"], "es": ["Abrir", "Reproducir / Pausa", "Siguiente", "Anterior", "Minimizar a la bandeja", "Salir"], "fr": ["Ouvrir", "Lecture / Pause", "Suivant", "Précédent", "Réduire dans la zone de notification", "Quitter"], "de": ["Öffnen", "Wiedergabe / Pause", "Weiter", "Zurück", "In den Infobereich minimieren", "Beenden"], "pt": ["Abrir", "Reproduzir / Pausar", "Próxima", "Anterior", "Minimizar para a bandeja", "Sair"], "zh": ["打开", "播放 / 暂停", "下一首", "上一首", "最小化到托盘", "退出"], "ja": ["開く", "再生 / 一時停止", "次の曲", "前の曲", "トレイに最小化", "終了"]};
       function setTray(language){
         const [open,toggle,next,back,minimize,quit]=menus[language];
+        const seconds=new Intl.NumberFormat(language,{style:'unit',unit:'second',signDisplay:'always'});
+        const controls=[[toggle,'play'],[back,'previous'],[next,'next'],
+          [seconds.format(-10),'seekbackward'],[seconds.format(10),'seekforward']];
         tray.setContextMenu(Menu.buildFromTemplate([{label:open,click:()=>win.show()},
-          ...[[toggle,'play'],[next,'next'],[back,'previous']].map(([label,id])=>({label,click:()=>win.webContents.send('control',id)})),
+          ...controls.map(([label,id])=>({label,click:()=>win.webContents.send('control',id)})),
           {label:minimize,click:()=>win.hide()},{role:'quit',label:quit}]));
       }
       setTray('ru');

@@ -106,7 +106,7 @@
 
   <section class="player" aria-label="Плеер">
     <div class="now-playing">
-      <button id="expand-player" disabled aria-label="Развернуть плеер" title="Развернуть плеер"><span class="now-cover"><span class="icon" aria-hidden="true">album</span><img id="now-cover" alt="" hidden></span>
+      <button id="expand-player" disabled aria-label="Развернуть плеер" title="Развернуть плеер"><span class="now-cover"><span class="icon" aria-hidden="true">album</span><img id="now-cover" alt="" decoding="async" hidden></span>
       <span class="now-text"><strong id="now-title">Трек не выбран</strong><span id="now-artist">Выбери музыку из плейлиста</span></span></button>
       <a id="open-track" href="https://music.yandex.ru" class="button-icon" aria-label="Открыть трек в Яндекс Музыке" title="Открыть трек в Яндекс Музыке" target="_blank" rel="noopener noreferrer" hidden><span class="icon" aria-hidden="true">open_in_new</span></a>
     </div>
@@ -137,7 +137,7 @@
   </section>
 
   <dialog id="stage" aria-labelledby="stage-title">
-    <img id="stage-glow" alt="" hidden>
+    <img id="stage-glow" alt="" decoding="async" hidden>
     <div class="stage-layout">
       <div class="stage-head">
         <button id="stage-close" aria-label="Свернуть плеер" autofocus><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
@@ -241,6 +241,15 @@
   <dialog id="phone-options" class="phone-sheet" aria-labelledby="phone-title">
     <button class="button-icon close" data-close aria-label="Закрыть меню"><span class="icon" aria-hidden="true">close</span></button>
     <h2 id="phone-title">Меню</h2>
+    <div id="menu-player" hidden>
+      <div class="transport">
+        <strong id="menu-title"></strong>
+        <button id="menu-previous" class="button-icon" aria-label="Предыдущий трек"><span class="icon" aria-hidden="true">skip_previous</span></button>
+        <button id="menu-play" class="main-play" aria-label="Воспроизвести"><span class="icon" aria-hidden="true">play_arrow</span></button>
+        <button id="menu-next" class="button-icon" aria-label="Следующий трек"><span class="icon" aria-hidden="true">skip_next</span></button>
+      </div>
+      <div class="timeline"><span>0:00</span><input id="menu-seek" type="range" min="0" max="1" value="0" step="0.1" aria-label="Позиция воспроизведения"><span>0:00</span></div>
+    </div>
     <button data-trigger="queue-open" class="menu-option"><span data-glyph="queue"></span>Очередь</button>
     <button data-trigger="add" class="menu-option"><span class="icon" aria-hidden="true">link</span>Добавить по ссылке</button>
     <button data-trigger="sync" class="menu-option"><span class="icon" aria-hidden="true">refresh</span>Обновить коллекцию</button>

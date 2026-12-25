@@ -15,6 +15,7 @@ export function setupSleeve(host, glow, advance, close) {
   const faces = new Map();
   let before, after, drag, animation, pending;
   let x = 0, y = 0, width = 0, frame = 0, front = 0;
+  let glideStartX, glideStartY;
   const rearTravel = .36;
   const layers = [];
   const translate = (x,y) => `translate3d(${x}px,${y}px,0)`;
@@ -51,6 +52,61 @@ export function setupSleeve(host, glow, advance, close) {
     };
   }
 
+  // Keep a small window of decoded thumbnails outside the moving strip. A
+  // network completion must not repaint or resize a cover under the finger.
+  const previews = new Map();
+  let wanted = new Set(), warmFrame = 0, detailTimer, loadingFull;
+  const moving = () => drag || pending || animation;
+  function mount(face, image) {
+    // Two tracks on the same album can share a URL but need distinct nodes.
+    if (image.isConnected) image = image.cloneNode(false);
+    if (face.image.id) image.id = face.image.id;
+    else image.removeAttribute('id');
+    face.image.replaceWith(image);
+    face.image = image;
+    face.node.classList.add('has-art');
+  }
+  function reveal(face) {
+    if (!face.image.hidden) return;
+    const preview = previews.get(face.track.art);
+    if (preview?.ready) mount(face,preview.image);
+  }
+  function warm() {
+    warmFrame = 0;
+    if (document.hidden) return;
+    let active = 0;
+    for (const item of previews.values()) if (!item.done) active++;
+    for (const src of wanted) {
+      if (previews.has(src)) continue;
+      if (active >= 3) break;
+      const image = new Image(), item = {image};
+      previews.set(src,item);
+      active++;
+      image.alt = '';
+      image.draggable = false;
+      image.decoding = 'async';
+      if (src !== faces.get(0)?.track.art) image.fetchPriority = 'low';
+      image.src = src;
+      image.decode().then(()=>{
+        if (previews.get(src) !== item) return;
+        item.ready = true;
+        if (!moving()) for (const face of faces.values()) reveal(face);
+      }).catch(()=>{ item.failed = true; }).finally(()=>{
+        item.done = true;
+        if (previews.get(src) === item && wanted.size > previews.size) warm();
+      });
+    }
+  }
+  function prepare(tracks) {
+    wanted = new Set(tracks.map(track=>track?.art).filter(Boolean));
+    for (const [src,item] of previews) {
+      if (wanted.has(src) && !item.failed) continue;
+      previews.delete(src);
+      if (!item.done) item.image.removeAttribute('src');
+    }
+    if (!warmFrame && wanted.size>previews.size) warmFrame=requestAnimationFrame(warm);
+  }
+
   function put(slot, track) {
     const old = faces.get(slot);
     if (old?.track === track) return;
@@ -60,25 +116,46 @@ export function setupSleeve(host, glow, advance, close) {
     const node = template.cloneNode(true), image = node.querySelector('img');
     node.style.left = slot * 100 + '%';
     node.style.zIndex = String(100-Math.abs(slot-front));
-    image.decoding = 'async';
-    if (track.art) {
-      image.hidden = false;
-      image.onload = () => node.classList.add('has-art');
-      image.onerror = () => { image.hidden = true; node.classList.remove('has-art'); };
-      image.src = track.art;
-    }
     if (!slot) image.id = 'stage-art';
-    faces.set(slot,{track,node,image});
+    const face={track,node,image};
+    faces.set(slot,face);
+    reveal(face);
     rail.append(node);
   }
 
   // Only the centre needs a full-size image. Keep the decoded thumbnail in
   // place until the upgrade is ready, even on a slow or failed request.
   function upgrade(face) {
-    if (!face.full || drag || pending || animation || faces.get(0) !== face) return;
-    face.image.src = face.full.src;
-    face.image.hidden = false;
+    if (!face.full || moving() || faces.get(0)!==face) return;
+    mount(face,face.full);
     face.full = null;
+  }
+  function cancelDetail() {
+    clearTimeout(detailTimer);
+    if (!loadingFull) return;
+    loadingFull.image.removeAttribute('src');
+    loadingFull.face.requested = false;
+    loadingFull = null;
+  }
+  function requestDetail(face,url) {
+    if (moving() || document.hidden || faces.get(0)!==face) return;
+    const image = new Image();
+    loadingFull = {image,face};
+    face.requested = true;
+    image.alt = '';
+    image.draggable = false;
+    image.decoding = 'async';
+    image.fetchPriority = 'low';
+    image.src = url;
+    image.decode().then(()=>{
+      if (loadingFull?.image!==image || faces.get(0)!==face) return;
+      face.full = image;
+      upgrade(face);
+    }).catch(()=>{
+      if (loadingFull?.image===image) face.requested=false;
+    }).finally(()=>{
+      if (loadingFull?.image===image) loadingFull=null;
+    });
   }
   function settled() {
     const current = faces.get(0);
@@ -86,6 +163,7 @@ export function setupSleeve(host, glow, advance, close) {
     for (const slot of faces.keys()) if (Math.abs(slot)>1) put(slot,null);
     put(-1,before);
     put(1,after);
+    for (const face of faces.values()) reveal(face);
     if (front) {
       front = 0;
       for (const [slot,face] of faces) face.node.style.zIndex = String(100-Math.abs(slot));
@@ -97,14 +175,9 @@ export function setupSleeve(host, glow, advance, close) {
     if (glow.getAttribute('src') !== small) glow.src = small;
     const large = small.replace(/\/100x100(?=\/|\?|$)/,'/600x600');
     if (small === large || current.requested) return upgrade(current);
-    const full = new Image();
-    current.requested = true;
-    full.src = large;
-    full.decode().then(() => {
-      if (!current.node.isConnected) return;
-      current.full = full;
-      upgrade(current);
-    }).catch(() => { /* Keep the thumbnail or the record fallback. */ });
+    // Skip high-resolution downloads for tracks crossed in quick succession.
+    clearTimeout(detailTimer);
+    detailTimer = setTimeout(()=>requestDetail(current,large),160);
   }
 
   function paint(dx,dy=0) {
@@ -127,22 +200,23 @@ export function setupSleeve(host, glow, advance, close) {
     layers.length = 0;
   }
 
-  // Read the displayed position only when interrupting a transition. A new
-  // gesture can pick it up halfway instead of jumping to either endpoint.
+  // The rail only translates. Interpolate using the browser's eased progress
+  // without forcing style and layout after the player text has just changed.
   function interrupt() {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     if (!animation) return;
-    const position = new DOMMatrixReadOnly(getComputedStyle(rail).transform);
+    const progress=animation.effect.getComputedTiming().progress ?? 1;
     stopMotion();
-    paint(position.m41,position.m42);
+    paint(glideStartX+(x-glideStartX)*progress,glideStartY*(1-progress));
   }
 
   function glide(target=0) {
     const distance = Math.hypot(x-target,y);
     const start = x, from = translate(x,y);
+    glideStartX=x; glideStartY=y;
     paint(target);
-    if (!width || reduced.matches || distance < 1 || host.hidden) return settled();
+    if (!width || reduced.matches || distance < 1 || host.hidden || document.hidden) return settled();
     const timing = {duration:Math.min(265,120 + 145 * distance/width), easing:'cubic-bezier(.2,.72,.24,1)'};
     const motion = rail.animate([{transform:from},{transform:translate(target,0)}],timing);
     animation = motion;
@@ -162,15 +236,21 @@ export function setupSleeve(host, glow, advance, close) {
     };
   }
 
-  function show(previous,track,next) {
+  function show(previous,track,next,nearby) {
     projection ??= measureProjection();
     before = previous;
     after = next === track ? null : next;
+    prepare([track,after,before,...nearby]);
     const current = faces.get(0);
     if (current && current.track === track) return settled();
+    cancelDetail();
     const direction = pending?.direction || (faces.get(-1)?.track === track && faces.get(1)?.track !== track ? -1 : 1);
     interrupt();
-    drag = pending = null;
+    // A delayed wave page may arrive after the user grabbed the rail again.
+    // Preserve the new gesture across the same slot change as the faces.
+    if (!pending) drag=null;
+    pending=null;
+    const priorX=x;
     if (current && !reduced.matches) {
       // Change which slot is the origin, keeping every visible pixel in the
       // same place. Retain the outgoing face until the strip comes to rest.
@@ -204,6 +284,11 @@ export function setupSleeve(host, glow, advance, close) {
       put(direction, direction > 0 ? after : before);
     }
     put(0,track);
+    if (drag) {
+      drag.x+=x-priorX;
+      paint(x,y);
+      return;
+    }
     glide();
   }
 
@@ -227,6 +312,7 @@ export function setupSleeve(host, glow, advance, close) {
     Promise.resolve(started).finally(() => {
       if (pending !== request) return;
       pending = null;
+      if (drag) return;
       interrupt();
       glide();
     });
@@ -251,7 +337,9 @@ export function setupSleeve(host, glow, advance, close) {
   host.onpointerdown = event => {
     if (!event.isPrimary || event.button !== 0) return;
     interrupt();
+    clearTimeout(detailTimer);
     if (!width) resize(rail.getBoundingClientRect().width);
+    for (const [slot,face] of faces) if (Math.abs(slot*width+x)>=width) reveal(face);
     drag = {id:event.pointerId, startX:event.clientX, startY:event.clientY, x,y,origin:0};
     host.setPointerCapture(event.pointerId);
   };
@@ -311,12 +399,20 @@ export function setupSleeve(host, glow, advance, close) {
   };
   function reset() {
     if (frame) cancelAnimationFrame(frame);
+    cancelAnimationFrame(warmFrame);
+    warmFrame=0;
+    prepare([]);
+    cancelDetail();
     stopMotion();
     drag = pending = before = after = null;
     front = frame = width = 0;
     paint(0);
     faces.clear();rail.replaceChildren();
   }
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden) cancelDetail();
+    else if (faces.size) { warm(); settled(); }
+  });
   new ResizeObserver(([entry]) => resize(entry.contentRect.width)).observe(rail);
   return {show, move, reset};
 }

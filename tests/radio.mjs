@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discover, freshTracks, heard, learn, rank } from '../site/radio.js';
+import { discover, freshTracks, heard, learn, rank, flushRadio } from '../site/radio.js';
 
 const song = (id, title = 'Трек ' + id, artist = 'Группа') => ({ id: String(id), title, artist });
 const ids = tracks => tracks.map(item => item.id);
@@ -29,19 +29,26 @@ test('filters album suffixes, reissues, disliked tracks and duplicates on the in
 });
 
 test('survives restart, separates accounts and does not remember unplayed suggestions', async t => {
+  flushRadio();
   const store = new Map();
+  let writes=0;
   const old = Object.getOwnPropertyDescriptor(globalThis,'localStorage');
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
-    setItem:(key,value)=>store.set(key,value),getItem:key=>store.get(key)
+    setItem:(key,value)=>{writes++;store.set(key,value);},getItem:key=>store.get(key)
   }});
   t.after(() => old ? Object.defineProperty(globalThis,'localStorage',old) : delete globalThis.localStorage);
   heard(88,song('14:20','Тишина'));
+  flushRadio();
   const { freshTracks: afterRestart } = await import('../site/radio.js?restart');
   const pages = [song(14),song(8,'Тишина'),song(10)];
   assert.deepEqual(ids(afterRestart(pages,[],88)),['10']);
   assert.deepEqual(ids(afterRestart(pages,[],88)),['10']);
   assert.deepEqual(ids(afterRestart(pages,[],89)),['14','8','10']);
-  for (let i=0;i<320;i++) heard(88,song(i));
+  for (let i=0;i<320;i++) {heard(88,song(i));learn(88,song(i),-1);}
+  assert.deepEqual(ids(freshTracks([song(0),song(319)],[],88)),['0']);
+  assert.equal(writes,1);
+  flushRadio();
+  assert.equal(writes,3,'one history write and one artist write per burst');
   assert.equal(JSON.parse([...store.values()][0]).length,300);
   assert.deepEqual(ids(afterRestart([song(0),song(319)],[],88)),['0']);
 });

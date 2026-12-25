@@ -78,6 +78,7 @@ try {
       document.querySelector('#sleeve').getAnimations({subtree:true}).every(a=>a.playState!=='running') && Math.abs(window.coverOffset())<1,index);
     await frames();assert.equal(await title(),`Track ${index}`);
     assert.equal(await page.locator('#stage-art').count(),1);
+    await page.waitForFunction(i=>document.querySelector('#stage-art')?.src.includes(`/fixture/${i}/`),index);
     assert.match(await page.getAttribute('#stage-art','src'),new RegExp(`/fixture/${index}/`));
     assert.match(await page.getAttribute('#stage-glow','src'),new RegExp(`/fixture/${index}/`));
     assert.ok(await page.locator('.cover-face').count()<=3);
@@ -196,9 +197,10 @@ try {
   // once the cover settles, without requesting a second upgrade.
   let allowArt;
   holdArt={id:16,promise:new Promise(resolve=>{allowArt=resolve;})};
+  const startedArt=page.waitForRequest(r=>r.url()===origin+'/fixture/16/600x600');
   const readyArt=page.waitForResponse(r=>r.url()===origin+'/fixture/16/600x600');
   await page.click('#stage-list');await page.click('#stage-queue button:last-child');await settled(16);
-  await drag(82);allowArt();await readyArt;await frames(4);
+  await startedArt;await drag(82);allowArt();await readyArt;await frames(4);
   assert.match(await page.getAttribute('#stage-art','src'),/16\/100x100$/);
   await touch('touchCancel');await settled(16);
   await page.waitForFunction(()=>document.querySelector('#stage-art').src.endsWith('/16/600x600'));
@@ -282,7 +284,12 @@ try {
     await drag(-105);await touch('touchEnd');
     await drag(2,110);await touch('touchEnd');await page.waitForSelector('#stage',{state:'hidden'});
     await page.click('#expand-player');await settled(11);
-    releasePage();await settled(12);
+    await drag(-108);await touch('touchEnd');
+    await drag(2,34);releasePage();
+    await page.waitForFunction(()=>document.querySelector('#stage-title').textContent==='Track 12');
+    await touch('touchMove',2,115);await touch('touchEnd');
+    await page.waitForSelector('#stage',{state:'hidden'});
+    await page.click('#expand-player');await settled(12);
   } finally {releasePage();releaseURL();}
   await page.waitForFunction(()=>document.querySelector('#audio').src.endsWith('/silent/12'));
   assert.equal(audio.slice(waveStart).filter(id=>id==='12').length,1);

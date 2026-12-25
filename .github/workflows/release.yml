@@ -52,17 +52,17 @@ jobs:
           merge-multiple: true
       - run: |
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          ## Quvys Music 3.2.1 · Быстрые свайпы и громкость
+          ## Quvys Music 3.2.2 · Быстрое управление и обложки
 
           [Открыть в браузере](https://music-yandex.duckdns.org/) · [Установка](https://github.com/quvys/quvys-music-desktop#установка) · [Вход в Яндекс](https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md)
 
           **Не получилось войти по токену?** На вкладке «По токену» сразу под третьим шагом есть ссылка **«Старый вход через Яндекс Музыку ↗»**. Проверьте разрешения на странице Яндекса. [Инструкция со скриншотами](https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md#не-получилось-войти-по-токену)
 
-          - При быстрых свайпах плеер сразу убирает ушедшие за экран обложки. В длинных плейлистах при смене трека обновляются только нужные строки.
-          - В развёрнутом плеере появился ползунок громкости с процентами. На телефоне он также открывается по нажатию на динамик внизу. Плеер запоминает выбранный уровень.
-          - Если браузер разрешает менять громкость только кнопками устройства, в плеере доступны подсказка и отключение звука.
+          - На телефоне откройте меню «⋯» вверху: теперь там можно переключать треки, ставить музыку на паузу и перематывать её ползунком. Кнопка «Назад» сразу включает предыдущий трек, если он есть в очереди.
+          - Плеер передаёт системе позицию и длительность записи и принимает команды перемотки. Набор кнопок на экране блокировки зависит от браузера и ОС. В меню значка приложения в трее можно перейти на 10 секунд назад или вперёд.
+          - Соседние обложки готовятся заранее. При быстром листании запоздавшие картинки ждут остановки анимации. В «Моей волне» история пропусков сохраняется одной записью после серии переключений.
 
-          **English:** Faster repeated swipes and a volume slider in the expanded player and mobile bottom bar. When system buttons control the volume, you can still mute and unmute in the player. If token sign-in fails, look for **Old sign-in via Yandex Music** below step 3 on the token tab.
+          **English:** Skip tracks and scrub from the mobile menu or supported system media controls. The desktop tray adds 10-second jumps. Nearby covers are decoded ahead of time and late images wait for the swipe to finish. If token sign-in fails, look for **Old sign-in via Yandex Music** below step 3 on the token tab.
 
           ![Quvys Music](https://raw.githubusercontent.com/quvys/quvys-music-desktop/main/desktop.png)
 
