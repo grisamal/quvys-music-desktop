@@ -1,11 +1,17 @@
 // Run with a temporary profile so no existing account is restored or modified.
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 const {_electron} = await import(process.env.QUVYS_PLAYWRIGHT || 'playwright');
 const profile=await mkdtemp(join(tmpdir(),'quvys-test-'));
 const executablePath=process.env.QUVYS_EXECUTABLE || (await import('electron')).default;
+// Four seconds of silent 16-bit mono PCM. No account or remote catalog needed.
+const wav=Buffer.alloc(44+64000);
+wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);
+wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);
+wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(wav.length-44,40);
 let app;
 try {
   app=await _electron.launch({executablePath,timeout:20000,args:[
@@ -30,13 +36,38 @@ try {
   await page.waitForSelector('.side-playlist');
   await page.reload();
   assert.equal(await page.locator('.side-playlist > span:last-child').first().innerText(),'Проверка приложения');
+  await page.click('.side-playlist');
+  const picker=page.waitForEvent('filechooser');
+  await page.click('#add-files');
+  await (await picker).setFiles({name:'Тест — Тишина.wav',mimeType:'audio/wav',buffer:wav});
+  assert.equal(await page.locator('.track-time').textContent(),'0:04');
+  const saved=join(profile,'original.wav');
+  await app.evaluate(({session},path)=>{
+    globalThis.downloadResult=new Promise(resolve=>{
+      const timer=setTimeout(()=>resolve({state:'timeout'}),7000);
+      session.defaultSession.once('will-download',(_e,item)=>{
+        const name=item.getFilename();
+        item.setSavePath(path);
+        item.once('done',(_event,state)=>{clearTimeout(timer);resolve({name,state});});
+      });
+    });
+  },saved);
+  await page.click('.row-download');
+  assert.deepEqual(await app.evaluate(()=>globalThis.downloadResult),{name:'Тест — Тишина.wav',state:'completed'});
+  assert.deepEqual(await readFile(saved),wav);
+  await page.click('.track-row');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('audio')).some(a=>a.currentTime>.2&&!a.paused));
+  await page.click('#play');
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#now-title').textContent==='Тишина');
+  assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll('audio')).every(a=>a.paused)));
   await page.click('#mini');
   await page.waitForSelector('body.compact');
   await page.waitForFunction(()=>innerWidth<=550 && innerHeight<=200);
   await page.click('#mini');
   await page.waitForSelector('body:not(.compact)');
   assert.deepEqual(errors,[]);
-  console.log('Electron',await app.evaluate(({app})=>app.getVersion()),'launch, login UI, IndexedDB, reload, mini player and restore passed.');
+  console.log('Electron',await app.evaluate(({app})=>app.getVersion()),'launch, login UI, IndexedDB, silent WAV playback, download, resume and mini player passed.');
 } finally {
   await app?.close();
   await rm(profile,{force:true,recursive:true});
