@@ -49,9 +49,10 @@ button:focus-visible,a:focus-visible{outline:2px solid #ffdc38;outline-offset:3p
 #sleeve{background:none;box-shadow:none;overflow:visible;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;--gap:10px}
 #sleeve:active{cursor:grabbing}
 #sleeve .icon{font-size:clamp(5rem,15vw,9rem)}
-.cover-window{position:absolute;inset:-26px calc(-1 * var(--gap)) -56px;overflow:hidden;pointer-events:none;border-radius:inherit}
-.cover-rail{position:absolute;inset:26px 0 56px;border-radius:inherit;will-change:transform}
-.cover-face{position:absolute;top:0;bottom:0;width:calc(100% - 2 * var(--gap));margin-left:var(--gap);overflow:hidden;display:grid;place-items:center;border-radius:inherit;box-shadow:0 22px 48px -16px #0009,inset 0 0 0 1px #ffffff12}
+.cover-window{--bleed:clamp(10px,2vw,22px);position:absolute;inset:-46px calc(-1 * var(--gap) - var(--bleed)) -64px;overflow:hidden;pointer-events:none;border-radius:inherit}
+.cover-rail{position:absolute;inset:46px var(--bleed) 64px;border-radius:inherit;will-change:transform}
+.cover-face{position:absolute;top:0;bottom:0;width:calc(100% - 2 * var(--gap));margin-left:var(--gap);overflow:hidden;display:grid;place-items:center;border-radius:inherit;box-shadow:0 22px 48px -16px #000a,0 5px 14px -5px #0007;transform-origin:center;opacity:0}
+.cover-face::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff20,inset 0 1px #ffffff0f}
 .cover-face img{position:absolute;width:100%;height:100%;inset:0;object-fit:cover}
 #stage-queue{overflow-y:auto;overscroll-behavior:contain;background:#0003;box-shadow:none;padding:6px;touch-action:pan-y}
 #stage-queue button{display:block;width:100%;height:auto;text-align:left;border-radius:14px;padding:10px 14px}
@@ -88,6 +89,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #ffdc38;outline-offset:3p
   #stage #stage-upnext:hover{background:#ffffff19}
 }
 @media(max-width:760px) and (orientation:portrait),(max-aspect-ratio:1/1){
+  .cover-window{overflow:visible}
   .stage-layout{--pad:clamp(20px,6.4vw,34px);max-width:570px;grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr) auto;gap:clamp(12px,2.2dvh,25px);padding-top:max(12px,env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom))}
   #sleeve,#stage-queue{width:min(100%,max(116px,100dvh - 32px - 48px - 4.4dvh - 261px - 6dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)));max-height:100%;max-width:100%;border-radius:22px}
   .deck{gap:clamp(10px,2dvh,25px)}

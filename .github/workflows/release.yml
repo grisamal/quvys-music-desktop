@@ -52,13 +52,15 @@ jobs:
           merge-multiple: true
       - run: |
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          ## Quvys Music · Восемь языков и удобный плеер на телефоне
+          ## Quvys Music · Объёмные свайпы в плеере
 
           [Открыть в браузере](https://music-yandex.duckdns.org/) · [Установка](https://github.com/quvys/quvys-music-desktop#установка) · [Вход в Яндекс](https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md)
 
-          Выбирайте язык прямо на экране входа. На телефоне откройте меню •••, чтобы добавить плеер на главный экран iPhone или Android. При смене языка обновляются и открытые результаты поиска. Запрос, фильтр и выбранные треки сохраняются.
+          Разверните плеер и потяните обложку в сторону. Она наклоняется вслед за пальцем или мышью, а следующая выходит из-под неё. Можно изменить направление, перехватить движение и сразу перелистнуть ещё один трек. При включённом в системе уменьшении движения треки переключаются без анимации.
 
-          Choose from eight languages on the sign-in screen. On iPhone and Android, open the ••• menu for Home Screen instructions. Search results now switch languages in place, keeping your query, filter and track selection.
+          Плеер заранее загружает соседние обложки. При переключении он использует уже начатую загрузку ссылки на аудио и сохраняет положение списка треков.
+
+          **Swipe between tracks.** Drag the cover with a finger or mouse in the expanded player. It tilts to reveal the next cover. You can reverse or skip again mid-animation. The player respects reduced motion, preloads nearby artwork and reuses pending audio requests.
 
           ![Quvys Music](https://raw.githubusercontent.com/quvys/quvys-music-desktop/main/desktop.png)
 

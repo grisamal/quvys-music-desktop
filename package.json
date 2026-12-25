@@ -1,5 +1,5 @@
 {
-  "name":"quvys-music-desktop","productName":"Quvys Music","version":"3.1.1",
+  "name":"quvys-music-desktop","productName":"Quvys Music","version":"3.1.2",
   "description":"Фонотека · Плейлисты, свои файлы и персональная волна","author":"Quvys Music","license":"GPL-3.0-only",
   "main":"main.mjs","type":"module","private":true,
   "homepage":"https://music-yandex.duckdns.org/","repository":"github:quvys/quvys-music-desktop",

@@ -83,6 +83,17 @@ try {
   }
   await drag(-115,6);
   const start=await page.evaluate(()=>{window.outgoing=document.querySelector('#stage-art');return window.coverOffset();});
+  const stack=await page.evaluate(()=>{
+    const front=window.outgoing.parentElement;
+    const rear=[...front.parentElement.children].find(n=>n.style.left==='100%');
+    const tilt=new DOMMatrixReadOnly(getComputedStyle(front).transform);
+    return {roll:tilt.m12,yaw:tilt.m13,incoming:window.coverOffset(rear),
+      overlap:front.getBoundingClientRect().right-rear.getBoundingClientRect().left,
+      opacity:Number(getComputedStyle(rear).opacity),above:+front.style.zIndex>+rear.style.zIndex};
+  });
+  assert.ok(Math.abs(stack.roll)>.03 && Math.abs(stack.yaw)>.08,'outgoing sleeve should tilt on both axes');
+  assert.ok(stack.above && stack.overlap>50 && stack.opacity>.4 && stack.incoming>0 && stack.incoming<115,
+    'incoming sleeve should emerge from behind the front cover');
   await touch('touchEnd');
   const samples=await page.evaluate(()=>new Promise(resolve=>{const xs=[];function tick(){
     if (!window.outgoing.isConnected) return resolve(xs);
@@ -97,6 +108,30 @@ try {
   assert.ok(partial>22);await settled(3);
   await drag(-112);await touch('touchCancel');await settled(3);
   await drag(99);await touch('touchEnd');await settled(2);
+  // Hold the first release frame so a slow runner also catches the outgoing
+  // cover while it is on top. Pull it back, overshoot and immediately reverse.
+  await drag(-84);
+  await page.evaluate(()=>{
+    window.outgoing=document.querySelector('#stage-art');
+    document.addEventListener('pointerup',()=>{
+      for(const a of document.querySelector('#sleeve').getAnimations({subtree:true})) {a.pause();a.currentTime=0;}
+    },{once:true});
+  });
+  await touch('touchEnd');await touch('touchStart');
+  const outgoing=()=>page.evaluate(()=>window.coverOffset(window.outgoing));
+  const held=await outgoing();assert.ok(Math.abs(held+84)<2,'rebase moved the outgoing cover');
+  await touch('touchMove',26);await frames();
+  assert.ok(Math.abs(await outgoing()-held-26)<2,'pulling the front cover back must follow the finger');
+  await touch('touchMove',123);await frames();assert.ok(Math.abs(await outgoing())<2);
+  await touch('touchMove',102);await frames();assert.ok(Math.abs(await outgoing()+21)<2,'sticky edge after overshoot');
+  await touch('touchEnd');await settled(2);
+  await drag(-111);
+  const fraction=()=>page.evaluate(()=>window.coverOffset()/document.querySelector('.cover-rail').getBoundingClientRect().width);
+  const beforeResize=await fraction();
+  await page.evaluate(()=>{document.querySelector('#sleeve').style.width='260px';});await frames(3);
+  assert.ok(Math.abs(await fraction()-beforeResize)<.01,'resizing should preserve swipe progress');
+  await touch('touchCancel');await settled(2);
+  await page.evaluate(()=>{document.querySelector('#sleeve').style.removeProperty('width');});await frames(2);
   await drag(-90);await touch('touchEnd');await touch('touchStart');await frames(1);
   const grabbed=await offset();
   await touch('touchMove',-95);await frames();
@@ -186,5 +221,5 @@ try {
   await page.waitForFunction(()=>document.querySelector('#audio').src.endsWith('/silent/12'));
   assert.equal(audio.filter(id=>id==='12').length,1);
   assert.deepEqual(errors,[]);
-  console.log('Touch, release, cancel, rapid swipes, fallback, buttons, queue, landscape, reduced motion, slow audio, repeat-one, pending wave and close/reopen OK');
+  console.log('Stack depth, touch, release, cancel, reverse, resize, rapid swipes, fallback, buttons, queue, landscape, reduced motion, slow audio, repeat-one, pending wave and close/reopen OK');
 } finally {await browser.close();}

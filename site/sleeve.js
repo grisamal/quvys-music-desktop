@@ -1,5 +1,5 @@
-// Keep the touch surface still. The current cover and its neighbours travel
-// together, including between pointerup and the first frame of the next track.
+// The rail tracks the finger. The front sleeve tilts away while the next one
+// moves a shorter distance from behind it. The touch surface stays still.
 export function setupSleeve(host, glow, advance, close) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const template = document.createElement('div');
@@ -14,8 +14,42 @@ export function setupSleeve(host, glow, advance, close) {
 
   const faces = new Map();
   let before, after, drag, animation, pending;
-  let x = 0, y = 0, width = 0, frame = 0;
+  let x = 0, y = 0, width = 0, frame = 0, front = 0;
+  const rearTravel = .36;
+  const layers = [];
   const translate = (x,y) => `translate3d(${x}px,${y}px,0)`;
+  let projection;
+
+  // Some WebKit renderers keep the projected bounds centred. Measure once on
+  // the first visible layout, never in a drag frame or on every track change.
+  function measureProjection() {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;inset:0 auto auto 0;width:100px;height:100px;visibility:hidden;transform:perspective(200px) rotateY(45deg)';
+    host.append(probe);
+    const box = probe.getBoundingClientRect(), left = host.getBoundingClientRect().left;
+    probe.remove();
+    return Math.abs((box.left+box.right)/2 - left - 50) > 2 ? .072 : 0;
+  }
+
+  // Both values stay invariant when show() renumbers the slots. Preserve the
+  // stacking order until the outgoing cover has completely left the screen.
+  function pose(slot, position) {
+    const offset = slot + (width ? position/width : 0);
+    const rear = (slot-front)*offset > 0;
+    const p = Math.max(-1, Math.min(1, offset)), d = Math.abs(p);
+    const roll = p * (rear ? 5 : 11);
+    const yaw = p * (rear ? -13 : -29);
+    const scale = rear ? 1-.20*d : 1-.08*d*d;
+    const lift = width * (rear ? .065*d : .065*d*d-.026*Math.sin(Math.PI*d));
+    // Counter the small horizontal shift caused by projecting the tilted face.
+    const center = width * projection * Math.sin(yaw*Math.PI/180);
+    const shift = center - (rear ? p * width * (1-rearTravel) : 0);
+    const opacity = rear ? (1-.35*d)*Math.min(1,(1-d)*5) : Math.min(1,(1-d)*4);
+    return {
+      transform: `${translate(shift,lift)} perspective(${Math.max(1,width*3.2)}px) rotateY(${yaw}deg) rotateZ(${roll}deg) scale(${scale})`,
+      opacity
+    };
+  }
 
   function put(slot, track) {
     const old = faces.get(slot);
@@ -44,6 +78,8 @@ export function setupSleeve(host, glow, advance, close) {
     for (const slot of faces.keys()) if (Math.abs(slot)>1) put(slot,null);
     put(-1,before);
     put(1,after);
+    front = 0;
+    paint(0);
     const small = current.track.art;
     glow.hidden = !small;
     if (!small) { glow.removeAttribute('src'); return; }
@@ -64,6 +100,20 @@ export function setupSleeve(host, glow, advance, close) {
   function paint(dx,dy=0) {
     x=dx; y=dy;
     rail.style.transform = translate(x,y);
+    for (const [slot,{node}] of faces) {
+      node.style.zIndex = String(100-Math.abs(slot-front));
+      if (!dx && !dy) {
+        node.style.transform = 'none';
+        node.style.opacity = slot ? '0' : '1';
+      } else Object.assign(node.style,pose(slot,dx));
+    }
+  }
+
+  function stopMotion() {
+    animation?.cancel();
+    animation = null;
+    for (const layer of layers) layer.cancel();
+    layers.length = 0;
   }
 
   // Read the displayed position only when interrupting a transition. A new
@@ -73,28 +123,36 @@ export function setupSleeve(host, glow, advance, close) {
     frame = 0;
     if (!animation) return;
     const position = new DOMMatrixReadOnly(getComputedStyle(rail).transform);
-    animation.cancel();
-    animation = null;
+    stopMotion();
     paint(position.m41,position.m42);
   }
 
   function glide(target=0) {
     const distance = Math.hypot(x-target,y);
-    const from = translate(x,y);
+    const start = x, from = translate(x,y);
     paint(target);
-    if (reduced.matches || distance < 1 || host.hidden) return settled();
-    const motion = rail.animate([{transform:from},{transform:translate(target,0)}], {
-      duration:Math.min(295,140 + 150 * distance/width), easing:'cubic-bezier(.2,.7,.25,1)'
-    });
+    if (!width || reduced.matches || distance < 1 || host.hidden) return settled();
+    const timing = {duration:Math.min(330,165 + 165 * distance/width), easing:'cubic-bezier(.2,.72,.24,1)'};
+    const motion = rail.animate([{transform:from},{transform:translate(target,0)}],timing);
     animation = motion;
+    // Sample the same geometry as the drag. All animations start in the same
+    // frame and use only compositor transforms and opacity during release.
+    const steps = Math.max(2,Math.ceil(12*Math.abs(start-target)/width));
+    for (const [slot,{node}] of faces) {
+      const a = slot*width+start, b = slot*width+target;
+      if (Math.min(a,b)>=width || Math.max(a,b)<=-width) continue;
+      const keys = Array.from({length:steps+1},(_,i)=>pose(slot,start+(target-start)*i/steps));
+      layers.push(node.animate(keys,timing));
+    }
     motion.onfinish = () => {
       if (animation !== motion) return;
-      animation = null;
+      stopMotion();
       settled();
     };
   }
 
   function show(previous,track,next) {
+    projection ??= measureProjection();
     before = previous;
     after = next === track ? null : next;
     const current = faces.get(0);
@@ -115,6 +173,7 @@ export function setupSleeve(host, glow, advance, close) {
         else face.image.removeAttribute('id');
         faces.set(offset,face);
       }
+      front -= direction;
       x += direction * width;
       // Prepare the next thumbnail even if the user grabs the strip again
       // before this transition finishes.
@@ -149,11 +208,27 @@ export function setupSleeve(host, glow, advance, close) {
     });
   }
 
+  // Positions in the rail and its keyframes use pixels. Keep the same fraction
+  // of the sleeve exposed when the viewport changes, including during a glide.
+  function resize(size) {
+    if (!size || size === width) return;
+    const ratio = width ? size/width : 1, moving = Boolean(animation);
+    if (moving) interrupt();
+    width = size;
+    if (pending?.target) pending.target *= ratio;
+    if (drag) {
+      drag.x *= ratio;
+      drag.origin = drag.origin*ratio + (drag.dx || 0)*(1-ratio);
+    }
+    if (x) paint(x*ratio,y);
+    if (moving) glide(pending?.target);
+  }
+
   host.onpointerdown = event => {
     if (!event.isPrimary || event.button !== 0) return;
     interrupt();
-    width = rail.getBoundingClientRect().width;
-    drag = {id:event.pointerId, startX:event.clientX, startY:event.clientY, x,y};
+    resize(rail.getBoundingClientRect().width);
+    drag = {id:event.pointerId, startX:event.clientX, startY:event.clientY, x,y,origin:0};
     host.setPointerCapture(event.pointerId);
   };
   host.onpointermove = event => {
@@ -161,6 +236,9 @@ export function setupSleeve(host, glow, advance, close) {
     const dx = event.clientX-drag.startX, dy = event.clientY-drag.startY;
     if (!drag.axis && Math.max(Math.abs(dx),Math.abs(dy))>5) {
       drag.axis = Math.abs(dx)>Math.abs(dy) ? 'x' : 'y';
+      // Continuing a skip grabs the incoming sleeve. Reversing it pulls the
+      // outgoing one back, so that cover must travel at full finger speed.
+      drag.rear = front*drag.x < 0 && drag.x*dx < 0;
     }
     if (!drag.axis) return;
     drag.dx = dx;
@@ -168,9 +246,15 @@ export function setupSleeve(host, glow, advance, close) {
     if (!frame) frame = requestAnimationFrame(() => {
       frame = 0;
       if (drag.axis === 'y') return paint(drag.x,drag.y+Math.max(0,drag.dy)*.5);
-      const delta = drag.x + drag.dx;
+      const visual = drag.x*(drag.rear ? rearTravel : 1) + drag.dx - drag.origin;
+      const factor = drag.rear && front*visual < 0 ? rearTravel : 1;
+      const delta = visual/factor;
       const limit = Math.max(Math.abs(drag.x),width * (faces.has(-Math.sign(delta)) ? 1 : .16));
-      paint(Math.max(-limit,Math.min(limit,delta)),drag.y);
+      const bounded = Math.max(-limit,Math.min(limit,delta));
+      // Don't make the finger travel back through the overshoot at either end.
+      drag.origin += (delta-bounded)*factor;
+      const drift = Math.max(-12,Math.min(16,drag.dy*.22));
+      paint(bounded,drag.y+drift);
     });
   };
   host.onpointercancel = host.onlostpointercapture = event => {
@@ -192,14 +276,12 @@ export function setupSleeve(host, glow, advance, close) {
   };
   function reset() {
     if (frame) cancelAnimationFrame(frame);
-    animation?.cancel();
-    animation = drag = pending = before = after = null;
-    frame = width = 0;
+    stopMotion();
+    drag = pending = before = after = null;
+    front = frame = width = 0;
     paint(0);
     faces.clear();rail.replaceChildren();
   }
-  new ResizeObserver(([entry]) => {
-    if (entry.contentRect.width) width = entry.contentRect.width;
-  }).observe(rail);
+  new ResizeObserver(([entry]) => resize(entry.contentRect.width)).observe(rail);
   return {show, move, reset};
 }

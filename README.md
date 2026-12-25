@@ -13,6 +13,10 @@
 
 [Открыть Quvys Music](https://music-yandex.duckdns.org/) · [Open the player](https://music-yandex.duckdns.org/)
 
+В развёрнутом плеере потяните обложку влево для следующего трека, вправо для предыдущего или вниз, чтобы свернуть плеер. Можно снова взять обложку во время движения. Если в системе включено уменьшение движения, обложки меняются без анимации.
+
+In the expanded player, swipe the cover left for the next track, right for the previous track or down to minimise. You can catch a moving cover and swipe again. The player follows your system’s reduced motion setting.
+
 На iPhone откройте сайт в Safari → «Поделиться» → «На экран Домой» → «Добавить». На Android откройте меню ⋮ → «Добавить на главный экран» или «Установить приложение». Повторно открыть инструкцию можно через меню •••. Для каталога нужен интернет. Сеанс и локальные файлы привязаны к браузеру, профилю и домену. На [прежнем адресе](https://music-quvys.duckdns.org/) сохранённая там библиотека остаётся доступной.
 
 Use the globe on the sign-in screen or next to the library to choose Русский, English, Español, Français, Deutsch, Português, 简体中文 or 日本語. Automatic mode follows the browser’s preferred languages and falls back to English. On iPhone use Safari → Share → Add to Home Screen. On Android open the browser menu → Add to Home screen or Install app. Local files stay on your device. Quvys Music is an independent player. Yandex Music availability and features depend on your account and region.
@@ -93,5 +97,7 @@ npm run pack
 Результат сборки — в `artifacts/`. GitHub Actions собирает Windows, Linux и обе архитектуры macOS при публикации тега `v*`.
 
 Для проверок интерфейса дополнительно установи Playwright с Chromium. После `npm run build` выполни `node tests/ui.mjs` и `node tests/desktop.mjs`. Первый сценарий проверяет адаптивность и операции с коллекцией на тестовых данных, второй запускает Electron с временным профилем. Для проверки распакованной сборки задай `QUVYS_EXECUTABLE` — путь до исполняемого файла.
+
+`node tests/swipe.mjs` проверяет жесты, объём и положение обложек, быстрый разворот, изменение ширины экрана и переключение при медленных ответах сервера. `node tests/phones.mjs` проверяет мобильную вёрстку и языки. Оба сценария запускаются в GitHub Actions без входа в аккаунт.
 
 `node tests/wave.mjs` измеряет отрисовку в простое и при воспроизведении тестового сигнала с выключенным звуком. `--desktop` запускает ту же проверку в Electron, `--2d` проверяет запасной вариант без WebGL.
