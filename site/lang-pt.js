@@ -65,6 +65,7 @@ export default {
   "Фрагмент": "Prévia",
   "Выключить звук": "Mudo",
   "Громкость": "Volume",
+  "Громкость меняется кнопками устройства": "Use os botões de volume do dispositivo",
   "Свернуть плеер": "Recolher jogador",
   "Очередь воспроизведения": "Fila de jogo",
   "Позиция в треке": "Posição na faixa",

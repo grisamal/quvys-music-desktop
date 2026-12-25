@@ -52,17 +52,17 @@ jobs:
           merge-multiple: true
       - run: |
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          ## Quvys Music 3.2 · Обновлённая Фонотека
+          ## Quvys Music 3.2.1 · Быстрые свайпы и громкость
 
           [Открыть в браузере](https://music-yandex.duckdns.org/) · [Установка](https://github.com/quvys/quvys-music-desktop#установка) · [Вход в Яндекс](https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md)
 
           **Не получилось войти по токену?** На вкладке «По токену» сразу под третьим шагом есть ссылка **«Старый вход через Яндекс Музыку ↗»**. Проверьте разрешения на странице Яндекса. [Инструкция со скриншотами](https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md#не-получилось-войти-по-токену)
 
-          - Обновили поиск, навигацию, «Мою волну» и коллекцию. Плейлисты без обложек можно различать по цвету винила.
-          - В очереди выделен текущий трек. На ползунках видны позиция воспроизведения, громкость и настройки эквалайзера.
-          - На телефоне соседние обложки при свайпе больше не растягивают страницу. Увеличили кнопки и проверили интерфейс на восьми языках.
+          - При быстрых свайпах плеер сразу убирает ушедшие за экран обложки. В длинных плейлистах при смене трека обновляются только нужные строки.
+          - В развёрнутом плеере появился ползунок громкости с процентами. На телефоне он также открывается по нажатию на динамик внизу. Плеер запоминает выбранный уровень.
+          - Если браузер разрешает менять громкость только кнопками устройства, в плеере доступны подсказка и отключение звука.
 
-          **English:** Updated library, search and player layouts, clearer queue and slider states, and improved mobile swipes. If token sign-in fails, look for **Old sign-in via Yandex Music** below step 3 on the token tab.
+          **English:** Faster repeated swipes and a volume slider in the expanded player and mobile bottom bar. When system buttons control the volume, you can still mute and unmute in the player. If token sign-in fails, look for **Old sign-in via Yandex Music** below step 3 on the token tab.
 
           ![Quvys Music](https://raw.githubusercontent.com/quvys/quvys-music-desktop/main/desktop.png)
 

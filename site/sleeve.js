@@ -59,10 +59,12 @@ export function setupSleeve(host, glow, advance, close) {
     if (!track) return;
     const node = template.cloneNode(true), image = node.querySelector('img');
     node.style.left = slot * 100 + '%';
+    node.style.zIndex = String(100-Math.abs(slot-front));
     image.decoding = 'async';
     if (track.art) {
       image.hidden = false;
-      image.onerror = () => { image.hidden = true; };
+      image.onload = () => node.classList.add('has-art');
+      image.onerror = () => { image.hidden = true; node.classList.remove('has-art'); };
       image.src = track.art;
     }
     if (!slot) image.id = 'stage-art';
@@ -72,28 +74,36 @@ export function setupSleeve(host, glow, advance, close) {
 
   // Only the centre needs a full-size image. Keep the decoded thumbnail in
   // place until the upgrade is ready, even on a slow or failed request.
+  function upgrade(face) {
+    if (!face.full || drag || pending || animation || faces.get(0) !== face) return;
+    face.image.src = face.full.src;
+    face.image.hidden = false;
+    face.full = null;
+  }
   function settled() {
     const current = faces.get(0);
     if (!current || pending || drag || animation) return;
     for (const slot of faces.keys()) if (Math.abs(slot)>1) put(slot,null);
     put(-1,before);
     put(1,after);
-    front = 0;
+    if (front) {
+      front = 0;
+      for (const [slot,face] of faces) face.node.style.zIndex = String(100-Math.abs(slot));
+    }
     paint(0);
     const small = current.track.art;
     glow.hidden = !small;
     if (!small) { glow.removeAttribute('src'); return; }
     if (glow.getAttribute('src') !== small) glow.src = small;
     const large = small.replace(/\/100x100(?=\/|\?|$)/,'/600x600');
-    if (small === large || current.requested) return;
+    if (small === large || current.requested) return upgrade(current);
     const full = new Image();
     current.requested = true;
     full.src = large;
     full.decode().then(() => {
-      if (current.node.isConnected) {
-        current.image.src = large;
-        current.image.hidden = false;
-      }
+      if (!current.node.isConnected) return;
+      current.full = full;
+      upgrade(current);
     }).catch(() => { /* Keep the thumbnail or the record fallback. */ });
   }
 
@@ -101,10 +111,11 @@ export function setupSleeve(host, glow, advance, close) {
     x=dx; y=dy;
     rail.style.transform = translate(x,y);
     for (const [slot,{node}] of faces) {
-      node.style.zIndex = String(100-Math.abs(slot-front));
-      if (!dx && !dy) {
+      if (slot && Math.abs(slot*width+dx) >= width) {
+        if (node.style.opacity !== '0') node.style.opacity = '0';
+      } else if (!dx && !dy) {
         node.style.transform = 'none';
-        node.style.opacity = slot ? '0' : '1';
+        node.style.opacity = '1';
       } else Object.assign(node.style,pose(slot,dx));
     }
   }
@@ -132,7 +143,7 @@ export function setupSleeve(host, glow, advance, close) {
     const start = x, from = translate(x,y);
     paint(target);
     if (!width || reduced.matches || distance < 1 || host.hidden) return settled();
-    const timing = {duration:Math.min(330,165 + 165 * distance/width), easing:'cubic-bezier(.2,.72,.24,1)'};
+    const timing = {duration:Math.min(265,120 + 145 * distance/width), easing:'cubic-bezier(.2,.72,.24,1)'};
     const motion = rail.animate([{transform:from},{transform:translate(target,0)}],timing);
     animation = motion;
     // Sample the same geometry as the drag. All animations start in the same
@@ -164,17 +175,30 @@ export function setupSleeve(host, glow, advance, close) {
       // Change which slot is the origin, keeping every visible pixel in the
       // same place. Retain the outgoing face until the strip comes to rest.
       width ||= rail.getBoundingClientRect().width;
+      // If several skips land in one frame, collapse a fully hidden slot
+      // between the outgoing layers and the current cover. Keep the actual
+      // previous track available for an immediate reversal.
+      const collapse = x*direction >= 2*width;
+      if (!collapse) x += direction * width;
+      if (!collapse || front*direction >= 0) front -= direction;
       const old = [...faces];
       faces.clear();
       for (const [slot, face] of old) {
-        const offset = slot - direction;
+        if (collapse && slot === -direction) { face.node.remove(); continue; }
+        const offset = collapse && slot*direction < 0 ? slot : slot - direction;
+        // Keep both neighbours and any outgoing cover still visible at x.
+        // Interrupted swipes may never reach settled() between track changes.
+        if (Math.abs(offset)>1 && Math.sign(offset)*x >= (1-Math.abs(offset))*width) {
+          face.node.remove();
+          continue;
+        }
         face.node.style.left = offset * 100 + '%';
         if (!offset) face.image.id = 'stage-art';
         else face.image.removeAttribute('id');
         faces.set(offset,face);
       }
-      front -= direction;
-      x += direction * width;
+      if (!faces.has(front)) front = -Math.sign(x);
+      for (const [slot,face] of faces) face.node.style.zIndex = String(100-Math.abs(slot-front));
       // Prepare the next thumbnail even if the user grabs the strip again
       // before this transition finishes.
       put(direction, direction > 0 ? after : before);
@@ -227,11 +251,11 @@ export function setupSleeve(host, glow, advance, close) {
   host.onpointerdown = event => {
     if (!event.isPrimary || event.button !== 0) return;
     interrupt();
-    resize(rail.getBoundingClientRect().width);
+    if (!width) resize(rail.getBoundingClientRect().width);
     drag = {id:event.pointerId, startX:event.clientX, startY:event.clientY, x,y,origin:0};
     host.setPointerCapture(event.pointerId);
   };
-  host.onpointermove = event => {
+  function follow(event) {
     if (drag?.id !== event.pointerId || reduced.matches) return;
     const dx = event.clientX-drag.startX, dy = event.clientY-drag.startY;
     if (!drag.axis && Math.max(Math.abs(dx),Math.abs(dy))>5) {
@@ -243,20 +267,25 @@ export function setupSleeve(host, glow, advance, close) {
     if (!drag.axis) return;
     drag.dx = dx;
     drag.dy = dy;
-    if (!frame) frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (drag.axis === 'y') return paint(drag.x,drag.y+Math.max(0,drag.dy)*.5);
-      const visual = drag.x*(drag.rear ? rearTravel : 1) + drag.dx - drag.origin;
-      const factor = drag.rear && front*visual < 0 ? rearTravel : 1;
-      const delta = visual/factor;
-      const limit = Math.max(Math.abs(drag.x),width * (faces.has(-Math.sign(delta)) ? 1 : .16));
-      const bounded = Math.max(-limit,Math.min(limit,delta));
-      // Don't make the finger travel back through the overshoot at either end.
-      drag.origin += (delta-bounded)*factor;
-      const drift = Math.max(-12,Math.min(16,drag.dy*.22));
-      paint(bounded,drag.y+drift);
-    });
+    return true;
+  }
+  host.onpointermove = event => {
+    if (follow(event) && !frame) frame = requestAnimationFrame(drawDrag);
   };
+  function drawDrag() {
+    frame = 0;
+    if (drag.axis === 'y') return paint(drag.x,drag.y+Math.max(0,drag.dy)*.5);
+    const visual = drag.x*(drag.rear ? rearTravel : 1) + drag.dx - drag.origin;
+    const factor = drag.rear && front*visual < 0 ? rearTravel : 1;
+    const delta = visual/factor;
+    const side = -Math.sign(delta);
+    const limit = width * (faces.has(side*3) ? 3 : faces.has(side*2) ? 2 : faces.has(side) ? 1 : .16);
+    const bounded = Math.max(-limit,Math.min(limit,delta));
+    // Don't make the finger travel back through the overshoot at either end.
+    drag.origin += (delta-bounded)*factor;
+    const drift = Math.max(-12,Math.min(16,drag.dy*.22));
+    paint(bounded,drag.y+drift);
+  }
   host.onpointercancel = host.onlostpointercapture = event => {
     if (drag?.id !== event.pointerId) return;
     drag = null;
@@ -266,6 +295,12 @@ export function setupSleeve(host, glow, advance, close) {
   host.onpointerup = event => {
     if (drag?.id !== event.pointerId) return;
     const dx = event.clientX-drag.startX, dy = event.clientY-drag.startY;
+    const changed = drag.dx !== dx || drag.dy !== dy;
+    if (frame || changed) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (follow(event)) drawDrag();
+    }
     const axis = drag.axis;
     drag = null;
     interrupt();

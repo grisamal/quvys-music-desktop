@@ -65,6 +65,7 @@ export default {
   "Фрагмент": "Preview",
   "Выключить звук": "Mute",
   "Громкость": "Volume",
+  "Громкость меняется кнопками устройства": "Use the volume buttons on your device",
   "Свернуть плеер": "Collapse player",
   "Очередь воспроизведения": "Play Queue",
   "Позиция в треке": "Track position",

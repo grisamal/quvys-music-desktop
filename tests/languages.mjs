@@ -16,7 +16,7 @@ test('every shipped dictionary covers the source labels and preserves slots',asy
   for (const m of html.matchAll(/>([^<>]*[А-Яа-яЁё][^<>]*)<|(?:content|placeholder|title|aria-label)="([^"]*[А-Яа-яЁё][^"]*)"/g))keys.add((m[1]||m[2]).trim());
   // Include dynamic labels, error messages, search headings and mobile instructions.
   const nonLabels = new Set(['ё','е','В кроличьей норе']); // song normalization and the original playlist name
-  for (const file of ['app','collections','login','player','radio','library','mobile']) {
+  for (const file of ['app','collections','login','player','volume','radio','library','mobile']) {
     const code=await readFile('site/'+file+'.js','utf8');
     for(const m of code.matchAll(/(['"])(.*?)\1/g)){
       const key=m[2].trim();

@@ -14,7 +14,7 @@ try {
   page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6500);
   const cdp=await page.context().newCDPSession(page);
   const audio=[];
-  let holdAudio, wavePage;
+  let holdAudio, holdArt, wavePage;
   await page.addInitScript(tracks=>{
     localStorage.setItem('quvys.welcome.3','1');
     localStorage.setItem('quvys.resume.101',JSON.stringify({queue:tracks,current:1,position:12,title:'Queue'}));
@@ -27,6 +27,7 @@ try {
     const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();
     if(u.pathname.startsWith('/fixture/')){
       const id=Number(u.pathname.split('/')[2]);
+      if (holdArt?.id===id && u.pathname.endsWith('600x600')) await holdArt.promise;
       if(id===4 && u.pathname.endsWith('600x600'))return r.abort();
       return r.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="hsl(${id*50},65%,55%)"/></svg>`});
     }
@@ -140,6 +141,68 @@ try {
   assert.ok(Math.abs(await offset()-grabbed+95)<2,'second gesture must start at the displayed position');
   await touch('touchEnd');await settled(4);
   await page.waitForFunction(()=>document.querySelector('#stage-art').naturalWidth>0);
+  // Interrupt every glide before it settles, even on a slow runner. Send the
+  // release immediately after the last move, before the next animation frame.
+  const burst=await page.evaluateHandle(()=>{
+    const host=document.querySelector('#sleeve');
+    const counts=[],shifts=[];
+    function hold(){
+      const animations=host.getAnimations({subtree:true});
+      const motion=animations.find(a=>a.effect.target.classList.contains('cover-rail'));
+      if (motion) {
+        const [start,end]=motion.effect.getKeyframes().map(k=>new DOMMatrixReadOnly(k.transform).m41);
+        shifts.push(Math.round(start-end));
+      }
+      for(const a of animations){a.pause();a.currentTime=a.effect.getTiming().duration*.32;}
+      counts.push(host.querySelectorAll('.cover-face').length);
+    }
+    document.addEventListener('pointerup',hold);
+    return ()=>{
+      document.removeEventListener('pointerup',hold);
+      for(const a of host.getAnimations({subtree:true})) a.play();
+      return {counts,shifts};
+    };
+  });
+  for(let i=5;i<=14;i++){
+    await touch('touchStart');await touch('touchMove',-118);await touch('touchEnd');
+    assert.equal(await title(),'Track '+i);
+    assert.equal(await page.locator('#stage-art').count(),1);
+  }
+  const {counts,shifts}=await burst.evaluate(f=>f());await burst.dispose();
+  console.log('10 interrupted swipes: live covers',counts.join(','),'release distances (px)',shifts.join(','));
+  assert.equal(counts.length,10);assert.ok(Math.max(...counts)<=4,'offscreen covers accumulated');
+  assert.equal(shifts.length,10);assert.ok(shifts[0]>0 && shifts[0]<290,'last move was lost');
+  await settled(14);assert.ok(await page.evaluate(()=>window.originalRow.isConnected));
+  // Skip twice in a single frame. The first cover can still be under the
+  // finger but the next reversal must select the logical previous track.
+  const rapid=await page.evaluate(()=>{
+    const button=id=>document.getElementById('stage-'+id);
+    const first=document.querySelector('#stage-art');
+    button('next').click();button('next').click();button('previous').click();
+    return [button('title').textContent,first.isConnected,document.querySelectorAll('.cover-face').length];
+  });
+  assert.equal(rapid[0],'Track 15');assert.equal(rapid[1],true);assert.ok(rapid[2]<=4);
+  await settled(15);
+  const peak=await page.evaluate(()=>{
+    let peak=0;
+    for (let i=0;i<12;i++) {
+      document.querySelector('#stage-next').click();
+      peak=Math.max(peak,document.querySelectorAll('.cover-face').length);
+    }
+    return peak;
+  });
+  assert.ok(peak<=5);await settled(11);
+  // The high-resolution image may decode during a gesture. Apply it only
+  // once the cover settles, without requesting a second upgrade.
+  let allowArt;
+  holdArt={id:16,promise:new Promise(resolve=>{allowArt=resolve;})};
+  const readyArt=page.waitForResponse(r=>r.url()===origin+'/fixture/16/600x600');
+  await page.click('#stage-list');await page.click('#stage-queue button:last-child');await settled(16);
+  await drag(82);allowArt();await readyArt;await frames(4);
+  assert.match(await page.getAttribute('#stage-art','src'),/16\/100x100$/);
+  await touch('touchCancel');await settled(16);
+  await page.waitForFunction(()=>document.querySelector('#stage-art').src.endsWith('/16/600x600'));
+  await page.click('#stage-list');await page.click('#stage-queue button:nth-child(4)');await settled(4);
   await page.click('#stage-previous');await settled(3);
   await page.click('#stage-next');await settled(4);
   await page.click('#stage-list');await page.click('#stage-queue button:first-child');await settled(1);
@@ -201,6 +264,7 @@ try {
     document.querySelector('#repeat').click();
   });
   let releasePage,releaseURL;
+  const waveStart = audio.length;
   wavePage=new Promise(resolve=>{releasePage=resolve;});
   holdAudio={id:'12',promise:new Promise(resolve=>{releaseURL=resolve;})};
   await page.click('#wave');
@@ -221,7 +285,7 @@ try {
     releasePage();await settled(12);
   } finally {releasePage();releaseURL();}
   await page.waitForFunction(()=>document.querySelector('#audio').src.endsWith('/silent/12'));
-  assert.equal(audio.filter(id=>id==='12').length,1);
+  assert.equal(audio.slice(waveStart).filter(id=>id==='12').length,1);
   assert.deepEqual(errors,[]);
   console.log('Stack depth, touch, release, cancel, reverse, resize, rapid swipes, fallback, buttons, queue, landscape, reduced motion, slow audio, repeat-one, pending wave and close/reopen OK');
 } finally {await browser.close();}

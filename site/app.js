@@ -4,6 +4,7 @@ import { discover, heard, learn } from "./radio.js";
 import { animateWave } from "./visual.js";
 import { configure, observePlayback } from './mood.js';
 import { setupPlayer } from "./player.js";
+import { setupVolume } from './volume.js';
 import { $, browserID, desktop, web, preference, glyph } from './ui.js';
 import { collections } from './collections.js';
 import { snapshot, metadata } from './library.js';
@@ -134,6 +135,7 @@ function tile(url, symbol = "album") {
     const image = new Image();
     image.alt = "";
     image.loading = "lazy";
+    image.decoding = 'async';
     image.addEventListener("error", () => image.remove(), { once: true });
     image.src = url;
     element.append(image);
@@ -298,6 +300,7 @@ async function select(item, prefetched = null) {
   $("track-tools").hidden = true;
   $("more-tracks").hidden = true;
   $("track-list").replaceChildren();
+  trackRows.clear();
   setTrackHeader(item, 'Загружаем треки…');
   renderLibrary();
   if (item.key !== "wave" && item.key !== "search") $("tracks").scrollIntoView({ block: "start", behavior: "instant" });
@@ -339,28 +342,37 @@ async function select(item, prefetched = null) {
 
 function filteredTracks() {
   const query = $("filter").value.trim().toLocaleLowerCase(uiLanguage);
-  return state.tracks.map((track, index) => ({ track, index })).filter(({ track }) =>
+  const rows = state.tracks.map((track, index) => ({ track, index }));
+  return !query ? rows : rows.filter(({ track }) =>
     (track.title + " " + track.artist + " " + track.album).toLocaleLowerCase(uiLanguage).includes(query));
 }
 
-// Playback only changes the current indicator. Keep the playlist, its artwork
-// and its event handlers intact while the full-screen player is moving.
+// A track can occur more than once. Avoid scanning the entire playlist on a skip.
+const trackRows = new Map();
+let markedId;
 function markPlaying(track) {
-  for (const row of $('track-list').querySelectorAll('.track-row')) {
-    const current = String(row.dataset.trackId === track.id);
-    if (row.getAttribute('aria-current') !== current) row.setAttribute('aria-current', current);
-  }
+  if (markedId === track.id) return;
+  for (const row of trackRows.get(markedId) || []) row.setAttribute('aria-current','false');
+  markedId = track.id;
+  for (const row of trackRows.get(markedId) || []) row.setAttribute('aria-current','true');
 }
 
-function renderTracks() {
-  const rows = filteredTracks();
-  const current = state.queue[state.current];
+function renderTracks({append = false} = {}) {
+  const list = $('track-list');
+  const filtered = !!$('filter').value.trim();
+  const start = append && !filtered ? list.childElementCount : 0;
+  const rows = filtered ? filteredTracks() : state.tracks;
+  markedId = currentTrack()?.id;
   $("track-tools").hidden = !state.tracks.length;
-  $("track-list").replaceChildren(...rows.slice(0, state.displayLimit).map(({ track, index }) => {
+  if (!start) { trackRows.clear(); list.replaceChildren(); }
+  list.append(...rows.slice(start, state.displayLimit).map((entry,i) => {
+    const {track,index} = filtered ? entry : {track:entry,index:start+i};
     const item = document.createElement("li");
     const row = button("track-row");
     row.dataset.trackId = track.id;
-    row.setAttribute("aria-current", String(current?.id === track.id));
+    if (!trackRows.has(track.id)) trackRows.set(track.id,[]);
+    trackRows.get(track.id).push(row);
+    row.setAttribute("aria-current", String(markedId === track.id));
     const position = text("span", "", "track-position");
     position.append(text("span", String(index + 1), "track-num"), icon("play_arrow"));
     const copy = text("span", "");
@@ -387,14 +399,16 @@ async function expandLikes() {
   state.tracks.push(...batch);
 }
 
-function setPlayingLabel() {
+function setPlayingLabel(sync = true) {
   const paused = audio.paused;
-  $("words-play").replaceChildren(icon(paused ? "play_arrow" : "pause"));
-  $("play").replaceChildren(icon(paused ? "play_arrow" : "pause"));
+  const symbol = paused ? 'play_arrow' : 'pause';
+  for (const button of [$('words-play'),$('play')]) {
+    if (button.firstElementChild?.textContent !== symbol) button.replaceChildren(icon(symbol));
+  }
   $("play").ariaLabel = paused ? uiText("Воспроизвести") : uiText("Пауза");
   $('words-play').ariaLabel = $('play').ariaLabel;
   $("play").title = $("play").ariaLabel;
-  player?.controls();
+  if (sync) player?.controls();
 }
 
 function setPlayer(track = null) {
@@ -417,7 +431,7 @@ function setPlayer(track = null) {
   $("previous").disabled = !track;
   $("next").disabled = !track;
   $("preview-label").hidden = true;
-  setPlayingLabel();
+  setPlayingLabel(false);
   player?.render();
   if ($('desk-panel').open && $('panel-body').classList.contains('queue')) renderQueue();
 }
@@ -492,7 +506,7 @@ async function ensureQueued(index, options) {
         queue.push(...rows);
         if (state.selected === wave) {
           state.tracks = [...queue];
-          renderTracks();
+          renderTracks({append:true});
         }
         player?.upNext();
       }).finally(() => { if (wave.pending === job) wave.pending = null; });
@@ -568,8 +582,8 @@ function swapPlayers() {
   stopBlend(false);
   const old = audio;
   old.pause();
-  standby.volume = old.volume;
-  standby.muted = old.muted;
+  if (standby.volume !== old.volume) standby.volume = old.volume;
+  if (standby.muted !== old.muted) standby.muted = old.muted;
   standby.playbackRate = old.playbackRate;
   old.id = "standby";
   standby.id = "audio";
@@ -619,6 +633,7 @@ function failed(attempt) {
 async function playIndex(index, prepared = null, retry = 0, skipped = 0, position = 0, loading = null) {
   const track = state.queue[index];
   if (!track) return;
+  cancelQueueSave();
   state.resumeAt = position;
   clearAttempt();
   const request = ++state.playbackRequest;
@@ -637,12 +652,13 @@ async function playIndex(index, prepared = null, retry = 0, skipped = 0, positio
   try {
     let result = prepared;
     if (!result) {
+      const stream = loading?.stream ?? streamFor(track, Boolean(state.account), { signal: attempt.controller.signal });
       setPlayer(track);
       $("play").disabled = true;
       setLabel($('now-artist'), 'Загружаем аудио…');
       setTimeline();
       markPlaying(track);
-      result = await (loading?.stream ?? streamFor(track, Boolean(state.account), { signal: attempt.controller.signal }));
+      result = await stream;
       if (active !== attempt || state.playbackRequest !== request) return;
       audio.src = result.url;
       if (position > 0) audio.currentTime = position;
@@ -722,9 +738,14 @@ function queueNext(tracks) {
   rememberQueue(true);notify(uiText('В очереди: ')+plural(tracks.length));
 }
 
-let profileScope = '', lastSave = 0;
+let profileScope = '', lastSave = 0, saveTimer;
+function cancelQueueSave() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+}
 function rememberQueue(force=false) {
-  if (!profileScope || !currentTrack() || (!force && Date.now()-lastSave<5000)) return;
+  if (force) cancelQueueSave();
+  if (!profileScope || !currentTrack() || (!force && (saveTimer || Date.now()-lastSave<5000))) return;
   lastSave=Date.now();
   const position=audio.ended ? 0 : audio.currentTime || state.resumeAt || 0;
   preference.set('quvys.resume.'+profileScope,JSON.stringify(snapshot(state.queue,state.current,position,state.queueTitle)));
@@ -1039,20 +1060,8 @@ $("seek").addEventListener("input", ({currentTarget}) => {
   paintRange(currentTarget);
   seekTo(currentTarget.valueAsNumber);
 });
-$("volume").addEventListener("input", ({currentTarget}) => {
-  paintRange(currentTarget);
-  audio.muted = false;
-  audio.volume = currentTarget.valueAsNumber;
-  preference.set('volume', currentTarget.value);
-});
-$("mute").addEventListener("click", () => { audio.muted = !audio.muted; });
+const closeVolume = setupVolume(() => audio, paintRange);
 $("now-cover").addEventListener("error", () => { $("now-cover").hidden = true; });
-function setVolumeLabel() {
-  const muted = audio.muted || audio.volume === 0;
-  $("mute").replaceChildren(icon(muted ? "volume_off" : "volume_up"));
-  $("mute").ariaLabel = muted ? uiText("Включить звук") : uiText("Выключить звук");
-  $("mute").title = $("mute").ariaLabel;
-}
 
 for (const element of [audio, standby]) {
   element.addEventListener("error", () => {
@@ -1061,7 +1070,6 @@ for (const element of [audio, standby]) {
   const onActive = (event, handler) => element.addEventListener(event, () => {
     if (element === audio) handler();
   });
-  onActive("volumechange", setVolumeLabel);
   for (const event of ["durationchange", "timeupdate", "loadedmetadata", "emptied"]) onActive(event, setTimeline);
   for (const event of ["play", "pause", "ended"]) onActive(event, setPlayingLabel);
   onActive("seeking",()=>{ if (listening) listening.seeking=true; });
@@ -1071,7 +1079,10 @@ for (const element of [audio, standby]) {
   onActive('pause',()=>{if(audio.hasAttribute('src'))rememberQueue(true);});
   onActive("playing", () => {
     state.resumeAt = 0;
-    rememberQueue(true);
+    // Coalesce snapshots during quick skips. Pause, hide and profile changes
+    // still flush the current position synchronously.
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(()=>rememberQueue(true),350);
     startListening();
     player?.controls();
     if (active) {
@@ -1092,7 +1103,6 @@ for (const element of [audio, standby]) {
   });
   onActive("ended", () => { if (element.ended) { finishListening("trackFinished"); void next(true); } });
 }
-audio.volume = +$("volume").value;
 if ("mediaSession" in navigator) {
   for (const [action, handler] of Object.entries({
     play: () => { if (state.current >= 0 && audio.paused) void toggle(); },
@@ -1375,7 +1385,10 @@ player = setupPlayer({state, getAudio: () => audio, playIndex, previous, next, t
 
 
 window.desktop?.onControl(id=>$(id)?.click());
-window.desktop?.onMode(on=>{document.body.classList.toggle("compact",on);if(on)$("stage").close();});
+window.desktop?.onMode(on=>{
+  document.body.classList.toggle('compact',on);
+  if (on) { closeVolume(); $('stage').close(); }
+});
 $("mini").onclick=()=>window.desktop.mini();
 $("screen").onclick=()=>desktop ? window.desktop.fullscreen() : (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(()=>notify(uiText('Полноэкранный режим недоступен.')));
 function showRepeat(){
@@ -1495,8 +1508,6 @@ $("equalize").onclick=()=>{
 };
 const getAnalyser=desktop ? ()=>analyser : observePlayback([audio,standby]);
 animateWave($('ribbon'),()=>audio,getAnalyser,currentTrack,()=>state.wave?.settings?.mood);
-$("volume").value=preference.get('volume','0.8');audio.volume=+$("volume").value;
-paintRange($("volume"));
 
 document.addEventListener('quvyslanguage',()=>{
   demo.label=uiText('Пример');
@@ -1507,5 +1518,5 @@ document.addEventListener('quvyslanguage',()=>{
     renderTracks();
   }
   if (state.queueSource) state.queueTitle=state.queueSource.key==='queue' ? uiText('Очередь') : selectionTitle(state.queueSource);
-  showRepeat();updateActions();setVolumeLabel();setPlayingLabel();
+  showRepeat();updateActions();setPlayingLabel();
 });

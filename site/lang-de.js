@@ -65,6 +65,7 @@ export default {
   "Фрагмент": "Hörprobe",
   "Выключить звук": "Stumm",
   "Громкость": "Lautstärke",
+  "Громкость меняется кнопками устройства": "Nutze die Lautstärketasten am Gerät",
   "Свернуть плеер": "Spieler einklappen",
   "Очередь воспроизведения": "Spielwarteschlange",
   "Позиция в треке": "Wiedergabeposition",

@@ -384,6 +384,10 @@ main{margin-left:var(--sidebar);min-height:100dvh;padding:0 var(--gutter) calc(v
 /* Reserve the download column only in lists containing local files. */
 #tracks .tracklist{--track-action:44px}
 #tracks .music-row{background:transparent;border-radius:13px;padding-right:0}
+/* Reserve a row's height while the browser skips offscreen artwork and text. */
+@media (any-pointer:coarse) {
+  #tracks .music-row{content-visibility:auto;contain-intrinsic-block-size:auto 60px}
+}
 #tracks .music-row>.button-icon{width:var(--track-action);height:var(--track-action);border-radius:12px;color:var(--muted)}
 #tracks .tracklist:has(>.music-row>.row-download) .track-row+.row-more{margin-inline-start:var(--track-action)}
 #tracks .track-row{grid-template-columns:32px auto minmax(0,1.4fr) minmax(0,1fr) 5.5ch;gap:clamp(10px,1.15vw,18px);padding:8px 12px 8px 6px;min-height:60px;line-height:1.4;background:transparent;border-radius:inherit;outline-offset:-2px}

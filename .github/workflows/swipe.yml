@@ -6,6 +6,7 @@ on:
     paths:
       - 'site/**'
       - 'tests/swipe.mjs'
+      - 'tests/volume.mjs'
       - '.github/workflows/swipe.yml'
 permissions:
   contents: read
@@ -31,3 +32,5 @@ jobs:
         run: node tests/swipe.mjs
       - name: Check mobile layouts and installation hints
         run: node tests/phones.mjs
+      - name: Check touch volume controls and system-only volume
+        run: node tests/volume.mjs

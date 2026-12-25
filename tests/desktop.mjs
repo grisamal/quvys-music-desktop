@@ -85,6 +85,13 @@ try {
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#now-title').textContent==='Тишина');
   assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll('audio')).every(a=>a.paused)));
+  await page.click('#expand-player');
+  await page.fill('#stage-volume','0.32');
+  assert.equal(await page.innerText('#stage .volume-percent'),'32%');
+  await page.click('#stage-mute');
+  assert.ok(await page.evaluate(()=>[...document.querySelectorAll('audio')].every(a=>a.muted && a.volume===.32)));
+  await page.click('#stage-mute');await page.click('#stage-close');
+  assert.equal(await page.inputValue('#volume'),'0.32');
   await page.click('#mini');
   await page.waitForSelector('body.compact');
   await page.waitForFunction(()=>innerWidth<=550 && innerHeight<=200);

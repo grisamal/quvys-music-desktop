@@ -65,6 +65,7 @@ export default {
   "Фрагмент": "Extrait",
   "Выключить звук": "Muet",
   "Громкость": "Volume",
+  "Громкость меняется кнопками устройства": "Utilisez les boutons de volume de l’appareil",
   "Свернуть плеер": "Réduire le lecteur",
   "Очередь воспроизведения": "Lire la file d'attente",
   "Позиция в треке": "Position de lecture",

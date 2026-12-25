@@ -65,6 +65,7 @@ export default {
   "Фрагмент": "Vista previa",
   "Выключить звук": "Silenciar",
   "Громкость": "Volumen",
+  "Громкость меняется кнопками устройства": "Usa los botones de volumen del dispositivo",
   "Свернуть плеер": "Contraer reproductor",
   "Очередь воспроизведения": "Cola de reproducción",
   "Позиция в треке": "Posición en la pista",

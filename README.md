@@ -17,6 +17,10 @@
 
 In the expanded player, swipe the cover left for the next track, right for the previous track or down to minimise. You can catch a moving cover and swipe again. The player follows your system’s reduced motion setting.
 
+**Громкость:** нажмите на динамик в нижнем плеере или потяните жёлтый ползунок под кнопками воспроизведения в развёрнутом плеере. Нажмите динамик рядом с ползунком, чтобы выключить звук или вернуть прежнюю громкость. Если браузер оставляет регулировку за системой, как на iPhone, используйте боковые кнопки. В плеере можно выключать и включать звук.
+
+**Volume:** tap the speaker on the bottom bar or use the yellow slider below the expanded playback controls. Tap the speaker beside the slider to mute or restore the previous level. If your browser reserves volume control for the system, use your device’s volume buttons. Mute remains available in the player.
+
 На iPhone откройте сайт в Safari → «Поделиться» → «На экран Домой» → «Добавить». На Android откройте меню ⋮ → «Добавить на главный экран» или «Установить приложение». Повторно открыть инструкцию можно через меню •••. Для каталога нужен интернет. Сеанс и локальные файлы привязаны к браузеру, профилю и домену. На [прежнем адресе](https://music-quvys.duckdns.org/) сохранённая там библиотека остаётся доступной.
 
 Use the globe on the sign-in screen or next to the library to choose Русский, English, Español, Français, Deutsch, Português, 简体中文 or 日本語. Automatic mode follows the browser’s preferred languages and falls back to English. On iPhone use Safari → Share → Add to Home Screen. On Android open the browser menu → Add to Home screen or Install app. Local files stay on your device. Quvys Music is an independent player. Yandex Music availability and features depend on your account and region.
