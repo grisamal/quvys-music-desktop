@@ -49,7 +49,7 @@ try {
   });
   await page.fill('#local-key','https://oauth.yandex.ru/verification_code#access_token='+'A'.repeat(27)+'_-'+'&expires_in=3600');
   await page.click('#connect-local');
-  await page.waitForSelector('#auth-error:not(:empty)');
+  await page.locator('#auth-error').filter({hasText:'Проверка токена'}).waitFor();
   assert.deepEqual(await app.evaluate(()=>globalThis.signInTokens),['A'.repeat(27)+'_-']);
   assert.ok(await page.locator('#auth-dialog[open]').count());
   assert.equal(page.url(),'quvys://desktop/');

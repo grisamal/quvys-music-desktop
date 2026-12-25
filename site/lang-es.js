@@ -94,6 +94,7 @@ export default {
   "Получить токен на Яндексе ↗": "Obtener token de Yandex ↗",
   "В новой вкладке выбери аккаунт и разреши доступ. Скопируй только токен со страницы Яндекса.": "En una nueva pestaña, seleccione una cuenta y permita el acceso. Copie solo el token de la página de Yandex.",
   "Вернись сюда, вставь токен или адрес страницы с ним в поле ниже и нажми «Подключить Музыку».": "Vuelve aquí, pega el token o la dirección de la página que lo contiene en el campo a continuación y haz clic en \"Conectar música\".",
+  "Не получилось войти по токену?": "¿No pudo iniciar sesión con el token?",
   "Старый вход через Яндекс Музыку ↗": "Inicio de sesión anterior a través de Yandex Música ↗",
   "Токен появится в адресной строке после входа.": "El token aparecerá en la barra de direcciones después de iniciar sesión.",
   "Личный OAuth-токен": "Token de OAuth personal",

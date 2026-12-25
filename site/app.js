@@ -419,6 +419,12 @@ function setPlayer(track = null) {
   $("preview-label").hidden = true;
   setPlayingLabel();
   player?.render();
+  if ($('desk-panel').open && $('panel-body').classList.contains('queue')) renderQueue();
+}
+
+function paintRange(range) {
+  const min = Number(range.min), span = Number(range.max) - min;
+  range.style.setProperty('--range-ratio', span > 0 ? (range.valueAsNumber - min) / span : 0);
 }
 
 function setTimeline() {
@@ -430,6 +436,7 @@ function setTimeline() {
   $("seek").disabled = !duration || (!loaded && audio.hasAttribute('src'));
   $("seek").max = duration || 1;
   $("seek").value = audio.currentTime || state.resumeAt || 0;
+  paintRange($("seek"));
   player?.progress();
 }
 
@@ -1028,8 +1035,16 @@ function seekTo(position) {
     setTimeline();rememberQueue(true);
   }
 }
-$("seek").addEventListener("input", () => seekTo(+$("seek").value));
-$("volume").addEventListener("input", () => { audio.muted = false; audio.volume = +$("volume").value; });
+$("seek").addEventListener("input", ({currentTarget}) => {
+  paintRange(currentTarget);
+  seekTo(currentTarget.valueAsNumber);
+});
+$("volume").addEventListener("input", ({currentTarget}) => {
+  paintRange(currentTarget);
+  audio.muted = false;
+  audio.volume = currentTarget.valueAsNumber;
+  preference.set('volume', currentTarget.value);
+});
 $("mute").addEventListener("click", () => { audio.muted = !audio.muted; });
 $("now-cover").addEventListener("error", () => { $("now-cover").hidden = true; });
 function setVolumeLabel() {
@@ -1387,19 +1402,32 @@ $("shuffle").onclick=()=>{
   cancelPreparation();prepareNext();rememberQueue(true);notify(uiText("Очередь перемешана."));
 };
 function panel(name){
-  $("panel-title").textContent=name;$("panel-body").replaceChildren();$("desk-panel").showModal();
+  $("panel-title").textContent=name;
+  $("panel-body").classList.remove('queue');
+  $("panel-body").replaceChildren();
+  $("desk-panel").showModal();
   return $("panel-body");
 }
 $("queue-open").onclick=()=>{
-  const body=panel(uiText("Очередь"));
-  if(!state.queue.length)body.textContent=uiText("Выбери трек или плейлист.");
-  state.queue.forEach((track,i)=>{
-    const row=document.createElement("button");row.className="nav-button";
-    row.textContent=(i===state.current?"▶  ":(i+1)+".  ")+track.title+"  ·  "+track.artist;
-    row.onclick=()=>{$("desk-panel").close();void playIndex(i);};body.append(row);
-    if(i===state.current)requestAnimationFrame(()=>row.scrollIntoView({block:"center"}));
-  });
+  panel(uiText("Очередь")).classList.add('queue');
+  renderQueue();
 };
+function renderQueue() {
+  const body = $('panel-body');
+  const focus = [...body.children].indexOf(document.activeElement);
+  body.replaceChildren(...state.queue.map((track,i)=>{
+    const row = button('nav-button');
+    const current = i === state.current;
+    row.setAttribute('aria-current', String(current));
+    row.append(current ? icon('play_arrow') : text('span', String(i+1)),
+      text('strong',track.title), text('small',track.artist));
+    row.onclick=()=>{$("desk-panel").close();void playIndex(i);};
+    return row;
+  }));
+  if(!state.queue.length)body.textContent=uiText("Выбери трек или плейлист.");
+  if (focus >= 0) body.children[focus]?.focus({preventScroll:true});
+  else body.children[state.current]?.scrollIntoView({block:'center'});
+}
 const levels=new Map();
 let blending=false;
 function stopBlend(reset=true){
@@ -1450,7 +1478,12 @@ $("equalize").onclick=()=>{
   bands.forEach(([title],i)=>{
     const label=document.createElement("label"),range=document.createElement("input"),value=document.createElement("span");
     range.type="range";range.min=-12;range.max=12;range.value=filters[i].gain.value;
-    range.oninput=()=>{filters[i].gain.setTargetAtTime(+range.value,ctx.currentTime,.025);value.textContent=range.value+uiText(" дБ");preference.set("eq"+i,range.value);};
+    range.oninput=()=>{
+      paintRange(range);
+      filters[i].gain.setTargetAtTime(range.valueAsNumber,ctx.currentTime,.025);
+      value.textContent=range.value+uiText(" дБ");
+      preference.set("eq"+i,range.value);
+    };
     range.oninput();label.append(uiText(title),range,value);body.append(label);
   });
   const fade=document.createElement("input"),option=document.createElement("label");
@@ -1463,7 +1496,7 @@ $("equalize").onclick=()=>{
 const getAnalyser=desktop ? ()=>analyser : observePlayback([audio,standby]);
 animateWave($('ribbon'),()=>audio,getAnalyser,currentTrack,()=>state.wave?.settings?.mood);
 $("volume").value=preference.get('volume','0.8');audio.volume=+$("volume").value;
-$("volume").addEventListener("input",()=>preference.set("volume",$("volume").value));
+paintRange($("volume"));
 
 document.addEventListener('quvyslanguage',()=>{
   demo.label=uiText('Пример');

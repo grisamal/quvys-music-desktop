@@ -24,6 +24,9 @@ try{
   await page.goto(origin);await page.waitForSelector('#auth-dialog[open]');assert.equal(await page.locator('html').getAttribute('lang'),'de');
   async function language(id,l){await page.selectOption('#'+id,l);await page.waitForFunction(v=>document.documentElement.lang.split('-')[0]===v,l);}
   await language('login-language','es');assert.equal(await page.getAttribute('#play','aria-label'),'Reproducir');
+  await page.click('#use-existing');
+  assert.match(await page.innerText('.alt-token strong'),/iniciar sesión con el token/);
+  assert.ok(await page.isVisible('#get-legacy-token'));
   await page.click('#guest');await page.waitForSelector('#install-hint');
   assert.equal(await page.locator('#get-app').isVisible(),false);
   await page.click('#install-how');assert.match(await page.innerText('#install-steps'),platform==='ios'?/Safari/:/⋮/);await page.click('#install-done');

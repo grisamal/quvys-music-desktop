@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#060606">
+  <meta name="theme-color" content="#0b0b0e">
   <meta name="description" content="Quvys Music — независимый музыкальный плеер">
   <title>Фонотека · Quvys Music</title>
   <link rel="icon" href="/assets/quvys.png" type="image/png">
   <link rel="stylesheet" href="/fonts.css">
-  <link rel="stylesheet" href="/player.css">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/player.css">
   <link rel="stylesheet" href="/studio.css">
   <link rel="stylesheet" href="/mobile.css">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -200,7 +200,11 @@
           <li>В новой вкладке выбери аккаунт и разреши доступ. Скопируй только токен со страницы Яндекса.</li>
           <li id="paste-step">Вернись сюда, вставь токен или адрес страницы с ним в поле ниже и нажми «Подключить Музыку».</li>
         </ol>
-        <p class="alt-token"><a id="get-legacy-token" target="_blank" rel="noopener noreferrer" href="__LEGACY_TOKEN_URL__">Старый вход через Яндекс Музыку ↗</a><br><span>Токен появится в адресной строке после входа.</span></p>
+        <p class="alt-token">
+          <strong>Не получилось войти по токену?</strong>
+          <a id="get-legacy-token" target="_blank" rel="noopener noreferrer" href="__LEGACY_TOKEN_URL__">Старый вход через Яндекс Музыку ↗</a>
+          <span>Токен появится в адресной строке после входа.</span>
+        </p>
         <label class="field" id="token-field">Личный OAuth-токен<input id="local-key" type="password" maxlength="2050" autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="auth-error" placeholder="Вставь токен сюда" required></label>
         <button id="connect-local" class="button primary">Подключить Музыку</button>
       </form>

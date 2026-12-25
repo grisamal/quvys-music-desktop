@@ -82,6 +82,8 @@ try {
     assert.ok(await page.locator('.cover-face').count()<=3);
   }
   await drag(-115,6);
+  assert.ok(await page.locator('#stage').evaluate(el=>el.scrollWidth===el.clientWidth),
+    'adjacent covers must stay inside the viewport during a drag');
   const start=await page.evaluate(()=>{window.outgoing=document.querySelector('#stage-art');return window.coverOffset();});
   const stack=await page.evaluate(()=>{
     const front=window.outgoing.parentElement;
