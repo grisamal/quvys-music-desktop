@@ -66,6 +66,7 @@ dialog h2{padding-right:30px}
 .steps li{counter-increment:step;position:relative;min-height:25px;padding-left:36px}
 .steps li::before{content:counter(step);position:absolute;left:0;top:0;display:grid;place-items:center;width:24px;height:24px;background:var(--accent-soft);color:var(--accent);font-size:.77rem;font-weight:800;border-radius:50%}
 #desktop-login .steps{margin-bottom:3px}
+#token-return{color:var(--accent);font-size:.87rem;line-height:1.45;margin:0}
 #get-token,#login-help,#fallback{color:var(--accent);font-weight:750}
 #get-token{text-decoration:underline;text-underline-offset:3px}
 #direct-access .button,#desktop-login .button{width:100%;min-height:47px}

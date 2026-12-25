@@ -1,7 +1,7 @@
 import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { createHash } from 'node:crypto';
 import { extname, join, relative } from "node:path";
-import {clientId} from '../oauth.mjs';
+import {manualTokenUrl} from '../oauth.mjs';
 
 const mime = {
   ".html": "text/html; charset=utf-8",
@@ -18,7 +18,7 @@ for (const name of (await readdir("site", { recursive: true })).sort()) {
   const type = mime[extname(name)];
   if (!type) continue;
   let data = await readFile(join('site',name));
-  if (name === 'index.html') data = Buffer.from(data.toString().replace('__PUBLIC_OAUTH_CLIENT__', clientId));
+  if (name === 'index.html') data = Buffer.from(data.toString().replace('__MANUAL_TOKEN_URL__', manualTokenUrl.replaceAll('&','&amp;')));
   const url = '/'+relative('site',join('site',name)).replaceAll('\\','/');
   if (/\.(js|css)$/.test(url)) revision.update(url).update(data);
   files.set(url, [type, data]);

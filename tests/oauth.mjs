@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createOAuth} from '../oauth.mjs';
+import {readFile} from 'node:fs/promises';
+import {clientId,createOAuth,manualTokenUrl} from '../oauth.mjs';
+
+test('manual login and the login guide explicitly select the Yandex token display page',async()=>{
+  const u=new URL(manualTokenUrl);
+  assert.equal(u.origin+u.pathname,'https://oauth.yandex.ru/authorize');
+  assert.deepEqual([...u.searchParams],[['response_type','token'],['client_id',clientId],
+    ['redirect_uri','https://oauth.yandex.ru/verification_code']]);
+  const guide=await readFile(new URL('../LOGIN.md',import.meta.url),'utf8');
+  assert.ok(guide.includes(']('+manualTokenUrl+')'));
+});
+
 function setup(t){
   let params,stored,calls=0;
   const oauth=createOAuth(async url=>{

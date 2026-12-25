@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
+import {manualTokenUrl} from '../oauth.mjs';
 const {_electron} = await import(process.env.QUVYS_PLAYWRIGHT || 'playwright');
 const profile=await mkdtemp(join(tmpdir(),'quvys-test-'));
 const executablePath=process.env.QUVYS_EXECUTABLE || (await import('electron')).default;
@@ -29,6 +30,15 @@ try {
   assert.equal(await page.evaluate(()=>typeof window.desktop?.begin),'function');
   await page.click('#fallback');
   assert.equal(await page.locator('#local-key').getAttribute('type'),'password');
+  // Exercise the real Electron window-open handler without launching a browser.
+  await app.evaluate(({shell})=>{
+    globalThis.openedLinks=[];
+    shell.openExternal=async url=>{globalThis.openedLinks.push(url);};
+  });
+  await page.click('#get-token');
+  assert.deepEqual(await app.evaluate(()=>globalThis.openedLinks),[manualTokenUrl]);
+  assert.ok(await page.locator('#auth-dialog[open] #local-key').isVisible());
+  assert.equal(page.url(),'quvys://desktop/');
   await page.click('#guest');
   await page.click('#create-list');
   await page.fill('#list-name','Проверка приложения');

@@ -7,6 +7,12 @@ import { collections } from './collections.js';
 import { snapshot, metadata } from './library.js';
 import { setupLogin } from './login.js';
 
+// Old manual links could return a fragment to the web callback for sign-in
+// by code. Discard it before restoring the session. Never log in from a URL.
+const oldTokenLink = web && /(?:^#|&)access_token=/.test(location.hash);
+const returnedFromLogin = new URLSearchParams(location.search).get('login');
+if (oldTokenLink || returnedFromLogin) history.replaceState(null,'','/');
+
 let player;
 const browser = web ? browserID() : null;
 $('get-app').hidden = !web;
@@ -770,8 +776,7 @@ function setAuthBusy(busy) {
 
 async function restoreAccount() {
   setAuthBusy(true);
-  const reason=new URLSearchParams(location.search).get("login");
-  if (reason) history.replaceState(null,"","/");
+  const reason=oldTokenLink ? null : returnedFromLogin;
   const messages={expired:"Время входа истекло. Попробуй ещё раз.",failed:"Не удалось завершить вход через Яндекс ID.",cancelled:"Вход отменён.",busy:"Сервис занят. Повтори вход позже.",setup:"Вход пока не настроен.",profile:"Вход выполнен. Яндекс не предоставил доступ к личной музыке."};
   try {
     const profile=await sessionRequest("GET");
@@ -1263,10 +1268,12 @@ $("words").onclose=()=>{wordsId=null;lines=[];};
 $("words-play").onclick=()=>void toggle();
 for (const event of ["wheel","touchstart"]) $("lines").addEventListener(event,()=>{follow=false;},{passive:true});
 $("follow").onclick=()=>{follow=true;syncWords(true);};
-const returnedFromLogin = new URLSearchParams(location.search).get('login');
 void restoreAccount().then(()=>{
   profileChanged();
-  if (!state.account && (!preference.get('quvys.welcome.3') || returnedFromLogin)) {
+  if (oldTokenLink) {
+    openAuth(true);
+    $('token-return').hidden=false;
+  } else if (!state.account && (!preference.get('quvys.welcome.3') || returnedFromLogin)) {
     openAuth(Boolean(returnedFromLogin));
     if(returnedFromLogin) $('auth-error').textContent=state.identity ? 'Яндекс ID подключён. Доступ к коллекции пока не предоставлен.' : 'Вход не завершён. Попробуй другой способ.';
   }

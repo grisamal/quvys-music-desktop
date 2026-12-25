@@ -2,6 +2,11 @@ import {createHash, randomBytes} from 'node:crypto';
 
 export const clientId = '3f92e302ba6b48b3a1f37e9ac1a1689d';
 const redirect = 'https://oauth.yandex.ru/verification_code';
+// The default callback belongs to the web sign-in by code. For manual entry,
+// Yandex must keep its own result page open so the user can copy the value.
+export const manualTokenUrl = 'https://oauth.yandex.ru/authorize?' + new URLSearchParams({
+  response_type:'token', client_id:clientId, redirect_uri:redirect
+});
 const nonce = () => randomBytes(32).toString('base64url');
 const lifetime = 10 * 60 * 1000;
 

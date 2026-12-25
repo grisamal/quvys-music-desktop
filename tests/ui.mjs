@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
 import worker from '../dist/server/index.js';
+import {manualTokenUrl} from '../oauth.mjs';
 const {chromium} = await import(process.env.QUVYS_PLAYWRIGHT || 'playwright');
 const executablePath = process.env.QUVYS_BROWSER;
 const output = process.env.QUVYS_SCREENSHOTS;
@@ -70,7 +71,7 @@ try {
   await page.fill('#yandex-code','1234567');await page.click('#code-form button');
   await page.click('#fallback');
   assert.equal(await page.locator('#yandex-code').inputValue(),'');
-  assert.equal(await page.locator('#get-token').evaluate(a=>new URL(a.href).hostname==='oauth.yandex.ru' && !a.href.includes('__PUBLIC')),true);
+  assert.equal(await page.locator('#get-token').evaluate(a=>a.href),manualTokenUrl);
   await shot(page,'token');await measure(page,'auth');
   await page.click('#guest');
   await page.setViewportSize({width:1280,height:800});
@@ -110,7 +111,28 @@ try {
   await measure(page,'mini',[[410,136],[460,150],[520,176]]);
   await page.close();
   const site=await open();await site.click('#fallback');await site.click('#guest');await measure(site,'web');
-  await site.setViewportSize({width:390,height:844});await shot(site,'web');await site.close();
+  await site.setViewportSize({width:390,height:844});await shot(site,'web');
+  // Model the extra redirect from older releases. The fragment must disappear
+  // without submitting it or changing an existing sign-in.
+  let submitted=false;
+  site.on('request',r=>{if(r.method()==='POST')submitted=true;});
+  await site.goto(origin+'/?login=expired#access_token=fixture-only&expires_in=10');
+  await site.waitForSelector('#token-return');
+  assert.equal(site.url(),origin+'/');
+  assert.equal(await site.inputValue('#local-key'),'');
+  assert.equal(submitted,false);
+  await site.context().route('https://oauth.yandex.ru/**',r=>r.fulfill({contentType:'text/html',body:'<p>Fixture</p>'}));
+  const popup=site.waitForEvent('popup');
+  await site.click('#get-token');
+  const tab=await popup;
+  assert.equal(tab.url(),manualTokenUrl);
+  assert.equal(await tab.evaluate(()=>window.opener===null),true);
+  await tab.close();
+  assert.equal(site.url(),origin+'/');
+  assert.ok(await site.locator('#auth-dialog[open] #local-key').isVisible());
+  await site.click('#by-id');await site.click('#use-existing');
+  assert.ok(await site.locator('#token-return').isHidden());
+  await site.close();
   const signed=await open(true,true);
   await signed.evaluate(async demo=>{
     const {commit,snapshot}=await import('/library.js');

@@ -1,4 +1,4 @@
-import {createOAuth, clientId} from './oauth.mjs';
+import {createOAuth, manualTokenUrl} from './oauth.mjs';
 import {app,BrowserWindow,protocol,safeStorage,ipcMain,Menu,Tray,shell,nativeImage,session} from 'electron';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
@@ -62,7 +62,7 @@ else{
     win.webContents.setWindowOpenHandler(({url})=>{
       const u=new URL(url);
       if(u.href==='https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md'||
-        u.href==='https://oauth.yandex.ru/authorize?response_type=token&client_id='+clientId||
+        u.href===manualTokenUrl||
         (u.protocol==='https:'&&['music.yandex.ru','lrclib.net'].includes(u.host)&&!u.username&&!u.password))shell.openExternal(u.href);
       return {action:'deny'};
     });

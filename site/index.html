@@ -183,7 +183,12 @@
         <button id="fallback">Не получилось? Войти по токену →</button>
       </section>
       <form id="desktop-login" hidden>
-        <ol class="steps"><li><a id="get-token" target="_blank" rel="noopener noreferrer" href="https://oauth.yandex.ru/authorize?response_type=token&amp;client_id=__PUBLIC_OAUTH_CLIENT__">Получить токен на Яндексе ↗</a></li><li>Проверь аккаунт и подтверди доступ. Если Яндекс показал токен, скопируй только его значение.</li><li id="paste-step">Вставь его в «Личный OAuth-токен» и нажми «Подключить Музыку». Пароль, код из SMS и полный адрес не подходят.</li></ol>
+        <p id="token-return" role="status" hidden>Старая ссылка вернула тебя на сайт. Открой новую ссылку ниже и вставь токен в том окне, где начал вход.</p>
+        <ol class="steps">
+          <li><a id="get-token" target="_blank" rel="noopener noreferrer" href="__MANUAL_TOKEN_URL__">Получить токен на Яндексе ↗</a></li>
+          <li>В новой вкладке выбери аккаунт и разреши доступ. Скопируй только токен со страницы Яндекса.</li>
+          <li id="paste-step">Вернись сюда, вставь токен в поле ниже и нажми «Подключить Музыку». Не вставляй адрес страницы.</li>
+        </ol>
         <label class="field" id="token-field">Личный OAuth-токен<input id="local-key" type="password" maxlength="2050" autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="auth-error" placeholder="Вставь токен сюда" required></label>
         <button id="connect-local" class="button primary">Подключить Музыку</button>
       </form>

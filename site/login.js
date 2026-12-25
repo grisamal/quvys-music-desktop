@@ -13,7 +13,7 @@ export function setupLogin({state, requestJson, showAccount, renderLibrary}) {
   if (local) {
     $('token-field').hidden = true;
     token.required = false;
-    $('paste-step').textContent = 'Нажми «Открыть поле ввода». Вставь токен в системное окно и нажми ОК.';
+    $('paste-step').textContent = 'Вернись сюда и нажми «Открыть поле ввода». Вставь токен в системное окно и нажми ОК.';
     $('connect-local').textContent = 'Открыть поле ввода';
   }
   function method(useToken) {
@@ -24,6 +24,7 @@ export function setupLogin({state, requestJson, showAccount, renderLibrary}) {
     $('by-id').setAttribute('aria-pressed', String(!useToken));
     $('use-existing').setAttribute('aria-pressed', String(useToken));
     $('code-form').hidden = true;
+    $('token-return').hidden = true;
     $('yandex-start').textContent = 'Войти с Яндекс ID ↗';
     token.value = code.value = error.textContent = '';
     if (dialog.open) (useToken ? $('get-token') : $('yandex-start')).focus();
