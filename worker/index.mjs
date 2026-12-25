@@ -79,6 +79,8 @@ function track(row) {
     title: cleanText(row.title, "Без названия") + (row.version ? " · " + cleanText(row.version) : ""),
     artist: (row.artists || []).map((item) => cleanText(item.name)).filter(Boolean).join(", "),
     album: cleanText(album?.title),
+    genre: cleanText(album?.genre || row.genre),
+    bpm: Number.isFinite(row.bpm) ? row.bpm : undefined,
     art: cover(row.coverUri ?? album?.coverUri, 100),
     duration: Number.isFinite(row.durationMs) ? Math.max(0, row.durationMs / 1000) : 0,
     url: /^\d+$/.test(album?.id) ? "https://music.yandex.ru/album/" + album.id + "/track/" + id : "https://music.yandex.ru/track/" + id,

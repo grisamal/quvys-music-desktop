@@ -1,4 +1,5 @@
 import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { createHash } from 'node:crypto';
 import { extname, join, relative } from "node:path";
 import {clientId} from '../oauth.mjs';
 
@@ -11,13 +12,29 @@ const mime = {
   ".png": "image/png",
 };
 
-const assets = {};
+const files = new Map();
+const revision = createHash('sha256');
 for (const name of (await readdir("site", { recursive: true })).sort()) {
   const type = mime[extname(name)];
   if (!type) continue;
   let data = await readFile(join('site',name));
   if (name === 'index.html') data = Buffer.from(data.toString().replace('__PUBLIC_OAUTH_CLIENT__', clientId));
-  assets['/'+relative('site',join('site',name)).replaceAll('\\','/')] = [type,data.toString('base64')];
+  const url = '/'+relative('site',join('site',name)).replaceAll('\\','/');
+  if (/\.(js|css)$/.test(url)) revision.update(url).update(data);
+  files.set(url, [type, data]);
+}
+// Bust the whole module graph together, including nested imports. Otherwise an
+// updated player can run with a cached renderer that expects a different API.
+const version = revision.digest('hex').slice(0,12);
+const assets = {};
+for (const [url,[type,source]] of files) {
+  let data = source;
+  if (url === '/index.html') {
+    data = Buffer.from(source.toString().replace(/((?:src|href)="\/[\w.-]+\.(?:js|css))"/g,`$1?v=${version}"`));
+  } else if (url.endsWith('.js')) {
+    data = Buffer.from(source.toString().replace(/(from\s+["']\.\/[\w.-]+\.js)(?=["'])/g,`$1?v=${version}`));
+  }
+  assets[url] = [type,data.toString('base64')];
 }
 const code = await readFile("worker/index.mjs", "utf8");
 await mkdir("dist/server", { recursive: true });

@@ -1,8 +1,8 @@
 // Metadata and the user's own audio stay in the same IndexedDB transaction.
 // A playlist never stores playback URLs, a radio cursor or account credentials.
 export function metadata(track) {
-  const {id,title,artist,album,art,duration,url,filename} = track;
-  return {id,title,artist,album,art,duration,url,filename};
+  const {id,title,artist,album,art,duration,url,filename,genre,bpm} = track;
+  return {id,title,artist,album,art,duration,url,filename,genre,bpm};
 }
 
 export function editLibrary(original, action) {

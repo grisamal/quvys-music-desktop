@@ -108,7 +108,7 @@ dialog h2{padding-right:30px}
   #account{font-size:.77rem;gap:7px;padding-inline:12px;max-width:41%;min-width:0}
   .hero{min-height:clamp(260px,34svh,352px);border-radius:22px}.hero-content{padding:24px;gap:14px}
   .hero p{font-size:14px;max-width:min(310px,84%)}.hero h1,#wave{font-size:clamp(34px,9vw,56px)}
-  .hero::after{background:linear-gradient(112deg,#101010f5,#09090949 78%)}#ribbon{left:0;width:125%}
+  .hero::after{background:linear-gradient(103deg,#0d0d11ec,#09090b9c 39%,#07060b1a 94%),radial-gradient(ellipse 72% 32% at 27% 50%,#05050b85,transparent)}#ribbon{left:-22%;width:132%}
   .wave-tools #tune,#discover{font-size:.78rem;min-height:40px;padding:8px 12px}
   .section-top{gap:12px;margin:24px 0 14px;flex-wrap:wrap}.section-top h2{font-size:22px}
   .collection .section-top>div:first-child{flex:1 1 190px}.track-top>div:first-child{flex:1 1 190px}

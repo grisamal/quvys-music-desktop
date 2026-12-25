@@ -69,13 +69,13 @@ main{margin-left:var(--sidebar);min-height:100dvh;padding:0 var(--gutter) calc(v
 .account-dot{display:block;border-radius:50%;width:8px;height:8px;flex:none;background:var(--accent);box-shadow:0 0 12px #ffda2647}
 
 /* Radio */
-.hero{position:relative;display:flex;align-items:center;isolation:isolate;overflow:hidden;min-height:clamp(280px,35vh,462px);border-radius:28px;background:radial-gradient(ellipse at 85% 52%,#ffd32223,transparent 51%),radial-gradient(ellipse at 43% 140%,#ffd52216,transparent 66%),#10100e;box-shadow:inset 0 0 0 1px #ffed9717}
+.hero{position:relative;display:flex;align-items:center;isolation:isolate;overflow:hidden;min-height:clamp(280px,35vh,462px);border-radius:28px;background:#0c0b11;box-shadow:inset 0 0 0 1px #ffffff17}
 #ribbon,.hero::after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-2}
-#ribbon{left:14%;width:96%;height:112%;top:-6%;transform:rotate(-6deg)}
-.hero::after{content:'';z-index:-1;background:linear-gradient(100deg,#111 2%,#11110feb 23%,#0d0c0863 53%,transparent 78%)}
+#ribbon{contain:strict}
+.hero::after{content:'';z-index:-1;background:linear-gradient(100deg,#0e0e10 1%,#0e0e10e6 22%,#0e0e1061 44%,transparent 66%);box-shadow:inset 0 0 0 1px #ffffff14;border-radius:inherit}
 .hero-content{padding:clamp(26px,3.6vw,72px);display:flex;align-items:flex-start;flex-direction:column;gap:16px;max-width:100%;width:100%}
 .eyebrow{color:var(--accent);display:flex;align-items:center;gap:9px}
-.hero h1,#wave{font-size:clamp(46px,5.25vw,96px);line-height:1.08;font-weight:800;letter-spacing:-.052em;word-spacing:.045em;text-shadow:none;max-width:100%}
+.hero h1,#wave{font-size:clamp(46px,5.25vw,96px);line-height:1.08;font-weight:800;letter-spacing:-.052em;word-spacing:.045em;text-shadow:0 2px 18px #0007;max-width:100%}
 #wave{display:flex;align-items:center;gap:.29em;text-align:left}
 #wave .icon{font-size:.73em;width:1.35em;height:1.35em;background:var(--accent);color:var(--ink)}
 #wave:hover .icon{transform:scale(1.07);box-shadow:0 0 40px #ffda2640}

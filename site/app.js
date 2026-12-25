@@ -1,5 +1,6 @@
 import { discover, heard, learn } from "./radio.js";
 import { animateWave } from "./visual.js";
+import { configure, observePlayback } from './mood.js';
 import { setupPlayer } from "./player.js";
 import { $, browserID, desktop, web, preference, glyph } from './ui.js';
 import { collections } from './collections.js';
@@ -1344,7 +1345,7 @@ function initSound(){
       const filter=ctx.createBiquadFilter();filter.type=kind;filter.frequency.value=hz;
       filter.gain.value=Number(preference.get("eq"+i))||0;node.connect(filter);node=filter;return filter;
     });
-    analyser=ctx.createAnalyser();analyser.fftSize=256;node.connect(analyser);analyser.connect(ctx.destination);
+    analyser=ctx.createAnalyser();configure(analyser);node.connect(analyser);analyser.connect(ctx.destination);
     for(const element of [audio,standby]){
       const stage=ctx.createGain();levels.set(element,stage);ctx.createMediaElementSource(element).connect(stage);stage.connect(input);
     }
@@ -1371,11 +1372,7 @@ $("equalize").onclick=()=>{
   const reset=document.createElement("button");reset.className="button quiet";reset.textContent="Сбросить";
   reset.onclick=()=>body.querySelectorAll("input[type=range]").forEach(s=>{s.value=0;s.oninput();});body.append(reset);
 };
-const meter=new Uint8Array(128);
-animateWave($("ribbon"), () => audio, () => {
-  if (!analyser) return 0;
-  analyser.getByteFrequencyData(meter);
-  return (meter[1]+meter[2]+meter[3]+meter[4]+meter[5])/1275;
-});
+const getAnalyser=desktop ? ()=>analyser : observePlayback([audio,standby]);
+animateWave($('ribbon'),()=>audio,getAnalyser,currentTrack,()=>state.wave?.settings?.mood);
 $("volume").value=preference.get('volume','0.8');audio.volume=+$("volume").value;
 $("volume").addEventListener("input",()=>preference.set("volume",$("volume").value));
