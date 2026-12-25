@@ -1,0 +1,33 @@
+name: Mobile player gestures
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'tests/swipe.mjs'
+      - '.github/workflows/swipe.yml'
+permissions:
+  contents: read
+jobs:
+  gestures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the player and run unit tests
+        run: npm test
+      - name: Use the runner's Chrome with isolated Playwright dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mobile" --ignore-scripts --no-fund --no-audit playwright-core@1.66.1
+          echo "QUVYS_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          echo "QUVYS_PLAYWRIGHT=$RUNNER_TEMP/mobile/node_modules/playwright-core/index.mjs" >> "$GITHUB_ENV"
+      - name: Check swipes with delayed track and audio responses
+        run: node tests/swipe.mjs
+      - name: Check mobile layouts and installation hints
+        run: node tests/phones.mjs

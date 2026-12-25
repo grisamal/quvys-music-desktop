@@ -176,4 +176,4 @@ main{margin-left:var(--sidebar);min-height:100dvh;padding:0 var(--gutter) calc(v
 #stage{background:radial-gradient(ellipse at 20% 0,#403619,transparent 68%),#090909}
 #stage-glow{filter:grayscale(1) blur(76px);opacity:.18}
 #stage-queue{background:#141414}
-#sleeve{background:radial-gradient(circle,#121212 0 4%,var(--accent) 4.5% 21%,transparent 22%),repeating-radial-gradient(#0004 0 1px,transparent 2px 5px),conic-gradient(#151515,#515151,#141414,#101010,#575757,#121212,#151515)}
+.cover-face{background:radial-gradient(circle,#121212 0 4%,var(--accent) 4.5% 21%,transparent 22%),repeating-radial-gradient(#0004 0 1px,transparent 2px 5px),conic-gradient(#151515,#515151,#141414,#101010,#575757,#121212,#151515)}

@@ -1,17 +1,18 @@
+import { setupSleeve } from './sleeve.js';
 import { translate as uiText } from './i18n.js';
 const $ = id => document.getElementById(id);
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 export function setupPlayer({state, getAudio, playIndex, previous, next, toggle, time, seekTo}) {
-  const stage = $("stage"), art = $("stage-art"), sleeve = $("sleeve");
+  const stage = $("stage"), sleeve = $("sleeve");
   const seek = $("stage-seek"), list = $("stage-queue"), open = $("expand-player");
-  let displayed, drag, seeking = false, direction = 1;
-  function goForward() { direction = 1; void next(); }
-  function goBack() {
-    direction = -1;
-    if (state.current > 0) void playIndex(state.current - 1);
-    else previous();
-  }
+  let displayed, seeking = false;
+  const covers = setupSleeve(sleeve, $('stage-glow'), direction => {
+    if (direction > 0) return next();
+    if (state.current > 0) return playIndex(state.current - 1);
+    return previous();
+  }, () => stage.close());
+  function goForward() { covers.move(1); }
+  function goBack() { covers.move(-1); }
   function queue() {
     if (list.hidden) return;
     list.replaceChildren(...state.queue.map((track,i) => {
@@ -31,15 +32,21 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
     if (current) list.scrollTop = current.offsetTop - list.clientHeight / 3;
   }
   function showQueue(show) {
+    covers.reset();
     list.hidden = !show;
     sleeve.hidden = show;
     $("stage-list").setAttribute("aria-expanded",String(show));
     if (show) queue();
-    else list.replaceChildren();
+    else {
+      list.replaceChildren();
+      if (stage.open) upNext();
+    }
   }
   function upNext() {
     if (!stage.open) return;
-    const track = state.queue[state.current+1] || (!state.wave && !state.queueIsLikes ? state.queue[0] : null);
+    const moreLikes = state.queueIsLikes && state.queueOffset < state.queueLikes.length;
+    const track = state.queue[state.current+1] || (!state.wave && !moreLikes ? state.queue[0] : null);
+    if (!sleeve.hidden) covers.show(state.queue[state.current-1],state.queue[state.current],track);
     $("stage-upnext").querySelector("strong").textContent = track
       ? [track.title, track.artist].filter(Boolean).join(" · ") : state.wave ? uiText("Моя волна") : uiText("Мне нравится");
     queue();
@@ -88,27 +95,7 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
     if (displayed !== track) {
       seeking = false;
       $("stage-title").textContent = track.title;
-      const small = track.art || "";
-      const large = small.replace(/\/100x100(?=\/|\?|$)/, "/600x600");
-      art.hidden = !large;
-      $("stage-glow").hidden = !large;
-      if (large) {
-        art.onerror = () => {
-          if (art.getAttribute("src") === large && large !== small) art.src = small;
-          else art.hidden = true;
-        };
-        art.src = large;
-        $("stage-glow").src = small;
-      } else {
-        art.removeAttribute("src");
-        $("stage-glow").removeAttribute("src");
-      }
-      if (displayed && !reduced.matches && !sleeve.hidden) {
-        sleeve.animate([{opacity:.4, transform:"translateX("+direction*38+"px) scale(.96)"},{opacity:1,transform:"none"}],
-          {duration:280,easing:"cubic-bezier(.18,.75,.22,1)"});
-      }
       displayed = track;
-      direction = 1;
     }
     upNext();
     progress();
@@ -149,27 +136,6 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
     else return;
     event.preventDefault();
   });
-  // Only capture the sleeve. The timeline and the scrolling queue retain native gestures.
-  sleeve.onpointerdown = e => {
-    if (!e.isPrimary || e.button !== 0) return;
-    drag = {id:e.pointerId,x:e.clientX,y:e.clientY};
-    sleeve.setPointerCapture(e.pointerId);
-  };
-  sleeve.onpointermove = e => {
-    if (drag?.id !== e.pointerId || reduced.matches) return;
-    const x = e.clientX-drag.x, y = Math.max(0,e.clientY-drag.y);
-    sleeve.style.transform = "translate("+x*.42+"px,"+y*.36+"px) rotate("+x*.018+"deg)";
-  };
-  const cancel = () => { drag = null; sleeve.style.transform = ""; };
-  sleeve.onlostpointercapture = sleeve.onpointercancel = cancel;
-  sleeve.onpointerup = e => {
-    if (drag?.id !== e.pointerId) return;
-    const x = e.clientX-drag.x, y = e.clientY-drag.y;
-    cancel();
-    if (y > 66 && y > Math.abs(x) * 1.2) stage.close();
-    else if (Math.abs(x) > Math.max(42,sleeve.clientWidth*.14) && Math.abs(x) > Math.abs(y)*1.2)
-      x < 0 ? goForward() : goBack();
-  };
   const observer = new MutationObserver(controls);
   for (const id of ["like","dislike","play"]) observer.observe($(id),{attributes:true,attributeFilter:["aria-pressed","disabled","title"]});
   observer.observe($("now-artist"),{childList:true});

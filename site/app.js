@@ -343,6 +343,15 @@ function filteredTracks() {
     (track.title + " " + track.artist + " " + track.album).toLocaleLowerCase(uiLanguage).includes(query));
 }
 
+// Playback only changes the current indicator. Keep the playlist, its artwork
+// and its event handlers intact while the full-screen player is moving.
+function markPlaying(track) {
+  for (const row of $('track-list').querySelectorAll('.track-row')) {
+    const current = String(row.dataset.trackId === track.id);
+    if (row.getAttribute('aria-current') !== current) row.setAttribute('aria-current', current);
+  }
+}
+
 function renderTracks() {
   const rows = filteredTracks();
   const current = state.queue[state.current];
@@ -435,6 +444,7 @@ function resetAudio(element) {
 
 function cancelPreparation() {
   stopBlend();
+  clearTimeout(preparation?.timer);
   clearTimeout(preparation?.retryTimer);
   preparation?.controller.abort();
   preparation = null;
@@ -520,17 +530,20 @@ function prepareNext(retried = false) {
   preparation = slot;
   const options = { background: true, signal: slot.controller.signal };
   slot.pending = (async () => {
-    const timer = setTimeout(() => slot.controller.abort(), 10000);
+    slot.timer = setTimeout(() => slot.controller.abort(), 10000);
     try {
-      await ensureQueued(index, options);
+      slot.queued = ensureQueued(index, options);
+      await slot.queued;
       if (preparation !== slot || !state.queue[index]) return;
       slot.attempts++;
-      const result = await streamFor(state.queue[index], Boolean(state.account), options);
+      slot.stream = streamFor(state.queue[index], Boolean(state.account), options);
+      const result = await slot.stream;
       if (preparation !== slot) return;
       slot.result = result;
       standby.src = result.url;
       standby.load();
     } catch (error) {
+      if (preparation !== slot) return;
       if (error.code === "no_fresh_tracks") {
         slot.exhausted = error.message;
         return;
@@ -538,7 +551,7 @@ function prepareNext(retried = false) {
       slot.expired = error.code === "session_expired";
       if (!slot.expired && (!error.status || error.status >= 500 || error.status === 429)) retryPreparation(slot);
     } finally {
-      clearTimeout(timer);
+      clearTimeout(slot.timer);
       slot.pending = null;
     }
   })();
@@ -596,14 +609,14 @@ function failed(attempt) {
   void next(false, skipped + 1);
 }
 
-async function playIndex(index, prepared = null, retry = 0, skipped = 0, position = 0) {
+async function playIndex(index, prepared = null, retry = 0, skipped = 0, position = 0, loading = null) {
   const track = state.queue[index];
   if (!track) return;
   state.resumeAt = position;
   clearAttempt();
   const request = ++state.playbackRequest;
   if (!retry || listening?.track !== track) finishListening("skip");
-  const attempt = { request, index, retry, skipped, position, controller: new AbortController() };
+  const attempt = { request, index, retry, skipped, position, controller: loading?.controller ?? new AbortController() };
   active = attempt;
   watch(attempt);
   state.current = index;
@@ -621,8 +634,8 @@ async function playIndex(index, prepared = null, retry = 0, skipped = 0, positio
       $("play").disabled = true;
       setLabel($('now-artist'), 'Загружаем аудио…');
       setTimeline();
-      if (state.tracks.length) renderTracks();
-      result = await streamFor(track, Boolean(state.account), { signal: attempt.controller.signal });
+      markPlaying(track);
+      result = await (loading?.stream ?? streamFor(track, Boolean(state.account), { signal: attempt.controller.signal }));
       if (active !== attempt || state.playbackRequest !== request) return;
       audio.src = result.url;
       if (position > 0) audio.currentTime = position;
@@ -634,9 +647,7 @@ async function playIndex(index, prepared = null, retry = 0, skipped = 0, positio
       resetAudio(standby);
       setPlayer(track);
       setTimeline();
-      for (const row of $("track-list").querySelectorAll(".track-row")) {
-        row.setAttribute("aria-current", String(row.dataset.trackId === track.id));
-      }
+      markPlaying(track);
     }
     $("preview-label").hidden = !result.preview;
     if (result.preview) setLabel($('now-artist'), () => [track.artist, uiText('Фрагмент')].filter(Boolean).join(' · '));
@@ -650,6 +661,7 @@ async function playIndex(index, prepared = null, retry = 0, skipped = 0, positio
     await started;
   } catch (error) {
     if (active !== attempt || state.playbackRequest !== request) return;
+    if (loading && error.code === 'session_expired') return sessionExpired();
     if (prepared) {
       // Reuse the previously playing element on a per-element autoplay block.
       if (error.name !== "NotAllowedError") return failed(attempt);
@@ -745,8 +757,30 @@ async function next(automatic = false, skipped = 0) {
   const index = loop === 2 && (!automatic || skipped)
     ? (state.wave || state.queue[state.current+1] || (state.queueIsLikes && state.queueOffset < state.queueLikes.length) ? state.current+1 : 0)
     : successor();
-  const slot = preparation;
-  if (slot?.pending) await slot.pending;
+  let slot = preparation;
+  if (slot && !automatic && slot.index !== index) {
+    // A manual skip overrides the repeat-one preload, even at the end of a song.
+    cancelPreparation();
+    slot = null;
+  }
+  // Manual navigation should change the cover and title on this gesture,
+  // even if the background URL lookup is slow. Transfer the same request and
+  // its cancellation controller to the foreground player, never fetch twice.
+  if (!automatic && !skipped && slot?.pending) {
+    // At the end of a wave, wait only for track metadata. prepareNext handles
+    // any rejection and records whether the station or session ended.
+    if (!slot.stream) await slot.queued.catch(() => {});
+    if (request !== state.playbackRequest || preparation !== slot) return;
+    if (slot.pending && slot.stream) {
+      clearTimeout(slot.timer);
+      preparation = null;
+      return playIndex(index, null, slot.attempts - 1, 0, 0, slot);
+    }
+  }
+  if (slot?.pending) {
+    await slot.pending;
+    if (slot !== preparation) return;
+  }
   if (request !== state.playbackRequest || (automatic && !audio.ended)) return;
   if (slot && slot === preparation && slot.index === index) {
     if (slot.expired) return sessionExpired();

@@ -1,0 +1,190 @@
+// Run with the same muted Brave/Playwright setup as tests/phones.mjs. All
+// catalog, cover and media responses are local fixtures, even on a live UI.
+import assert from 'node:assert/strict';
+import worker from '../dist/server/index.js';
+const {chromium}=await import(process.env.QUVYS_PLAYWRIGHT||'playwright');
+const browser=await chromium.launch({executablePath:process.env.QUVYS_BROWSER,args:['--mute-audio','--disable-background-networking','--disable-gpu']});
+const origin=process.env.MUSIC_TEST_ORIGIN||'https://music.test';
+const errors=[];
+const tracks=Array.from({length:16},(_,i)=>({id:String(i+1),title:`Track ${i+1}`,artist:'Test',duration:200,
+  art:`${origin}/fixture/${i+1}/100x100` }));
+try {
+  const page=await browser.newPage({isMobile:true,hasTouch:true,deviceScaleFactor:1,viewport:{width:390,height:844},
+    locale:'ru-RU',reducedMotion:'no-preference',userAgent:'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/137.0 Mobile Safari/537.36'});
+  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(6500);
+  const cdp=await page.context().newCDPSession(page);
+  const audio=[];
+  let holdAudio, wavePage;
+  await page.addInitScript(tracks=>{
+    localStorage.setItem('quvys.welcome.3','1');
+    localStorage.setItem('quvys.resume.101',JSON.stringify({queue:tracks,current:1,position:12,title:'Queue'}));
+    // Do not start any actual media or contact a music provider.
+    HTMLMediaElement.prototype.play=async()=>{};
+    HTMLMediaElement.prototype.load=()=>{};
+    Object.defineProperty(HTMLMediaElement.prototype,'src',{set(value){this.dataset.source=value;},get(){return this.dataset.source||'';}});
+  },tracks);
+  await page.route('**/*',async r=>{
+    const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();
+    if(u.pathname.startsWith('/fixture/')){
+      const id=Number(u.pathname.split('/')[2]);
+      if(id===4 && u.pathname.endsWith('600x600'))return r.abort();
+      return r.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="hsl(${id*50},65%,55%)"/></svg>`});
+    }
+    if(u.pathname==='/api/session')return r.fulfill({json:{account:{uid:'101',name:'Test'},owned:[{key:'101/22',title:'Queue'}]}});
+    if(u.pathname==='/api/wave'){
+      if (u.searchParams.has('queue')) {
+        await wavePage;
+        return r.fulfill({json:{tracks:[tracks[11]]}});
+      }
+      return r.fulfill({json:{tracks:[tracks[10]]}});
+    }
+    if(u.pathname==='/api/playlist')return r.fulfill({json:{info:{key:'example',title:'Queue'},tracks}});
+    if(u.pathname==='/api/audio'){
+      const id=u.searchParams.get('id');audio.push(id);
+      if (holdAudio?.id===id) await holdAudio.promise;
+      return r.fulfill({json:{url:origin+'/silent/'+id}});
+    }
+    if(u.pathname.startsWith('/api/'))return r.fulfill({json:[]});
+    if(process.env.MUSIC_TEST_ORIGIN)return r.continue();
+    const res=await worker.fetch(new Request(u));return r.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
+  });
+  await page.goto(origin);await page.waitForSelector('#expand-player:enabled');
+  await page.click('.playlist-card[data-key="101/22"]');await page.waitForSelector('.track-row');
+  await page.click('#expand-player');await page.waitForSelector('#stage-art');
+  await page.evaluate(async()=>{await document.fonts.ready;await document.querySelector('#stage-art').decode();
+    window.originalRow=document.querySelector('.track-row');
+    const center=el=>{const box=el.getBoundingClientRect();return box.x+box.width/2;};
+    window.coverOffset=(el=document.querySelector('#stage-art'))=>center(el)-window.anchor;
+  });
+  const frames=(n=2)=>page.evaluate(n=>new Promise(done=>{function tick(){if(--n)requestAnimationFrame(tick);else done();}requestAnimationFrame(tick);}),n);
+  let x,y;
+  async function touch(type,dx=0,dy=0){
+    if(type==='touchStart'){
+      const b=await page.locator('#sleeve').boundingBox();x=b.x+b.width/2;y=b.y+b.height/2;
+      await page.evaluate(v=>window.anchor=v,x);
+    }
+    await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:['touchEnd','touchCancel'].includes(type)?[]:[{x:x+dx,y:y+dy,id:1}]});
+  }
+  async function drag(dx,dy=0){
+    await touch('touchStart');
+    for(const ratio of [.25,.5,.75,1])await touch('touchMove',dx*ratio,dy*ratio);
+    await frames();
+  }
+  const offset=()=>page.evaluate(()=>window.coverOffset());
+  const title=()=>page.textContent('#stage-title');
+  async function settled(index){
+    await page.waitForFunction(i=>document.querySelector('#stage-title').textContent==='Track '+i &&
+      document.querySelector('#sleeve').getAnimations({subtree:true}).every(a=>a.playState!=='running') && Math.abs(window.coverOffset())<1,index);
+    await frames();assert.equal(await title(),`Track ${index}`);
+    assert.equal(await page.locator('#stage-art').count(),1);
+    assert.match(await page.getAttribute('#stage-art','src'),new RegExp(`/fixture/${index}/`));
+    assert.match(await page.getAttribute('#stage-glow','src'),new RegExp(`/fixture/${index}/`));
+    assert.ok(await page.locator('.cover-face').count()<=3);
+  }
+  await drag(-115,6);
+  const start=await page.evaluate(()=>{window.outgoing=document.querySelector('#stage-art');return window.coverOffset();});
+  await touch('touchEnd');
+  const samples=await page.evaluate(()=>new Promise(resolve=>{const xs=[];function tick(){
+    if (!window.outgoing.isConnected) return resolve(xs);
+    xs.push(Math.round(window.coverOffset(window.outgoing)));if(xs.length<6)requestAnimationFrame(tick);else resolve(xs);
+  }requestAnimationFrame(tick);}));
+  console.log('115px left drag: center moved',Math.round(start),'px; first six release frames:',samples);
+  await settled(3);
+  assert.ok(Math.abs(start+115)<2,'cover should follow the finger');
+  assert.ok(samples.length && samples.every((v,i)=>v<=(i?samples[i-1]:start)+2),'outgoing cover jumped backwards');
+  assert.ok(await page.evaluate(()=>window.originalRow.isConnected),'playlist was rebuilt during swipe');
+  await drag(28);const partial=await offset();await touch('touchEnd');
+  assert.ok(partial>22);await settled(3);
+  await drag(-112);await touch('touchCancel');await settled(3);
+  await drag(99);await touch('touchEnd');await settled(2);
+  await drag(-90);await touch('touchEnd');await touch('touchStart');await frames(1);
+  const grabbed=await offset();
+  await touch('touchMove',-95);await frames();
+  assert.ok(Math.abs(await offset()-grabbed+95)<2,'second gesture must start at the displayed position');
+  await touch('touchEnd');await settled(4);
+  await page.waitForFunction(()=>document.querySelector('#stage-art').naturalWidth>0);
+  await page.click('#stage-previous');await settled(3);
+  await page.click('#stage-next');await settled(4);
+  await page.click('#stage-list');await page.click('#stage-queue button:first-child');await settled(1);
+  await drag(110);await touch('touchEnd');await settled(1);
+  await page.click('#stage-list');await page.click('#stage-queue button:last-child');await settled(tracks.length);
+  await drag(-110);await touch('touchEnd');await settled(1);
+  await page.setViewportSize({width:844,height:390});await frames();
+  await drag(-92,4);await touch('touchEnd');await settled(2);
+  await page.emulateMedia({reducedMotion:'reduce'});await drag(-90);assert.ok(Math.abs(await offset())<1);
+  await touch('touchEnd');await settled(3);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await drag(4,105);await touch('touchEnd');await page.waitForSelector('#stage',{state:'hidden'});
+  await page.click('#expand-player');await settled(3);
+  // Hold a speculative lookup open. A manual swipe should update immediately,
+  // adopt it once and allow the user to swipe again before it completes.
+  async function backgroundLookup(id){
+    let release;
+    holdAudio={id,promise:new Promise(resolve=>{release=resolve;})};
+    const started=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/audio' && new URL(r.url()).searchParams.get('id')===id);
+    await page.evaluate(()=>{
+      const audio=document.querySelector('#audio');
+      Object.defineProperty(audio,'paused',{value:false,configurable:true});
+      audio.dispatchEvent(new Event('playing'));
+    });
+    await started;
+    return release;
+  }
+  const count=audio.length;
+  const release=await backgroundLookup('4');
+  try { await drag(-120);await touch('touchEnd');await settled(4); }
+  finally {release();}
+  await page.waitForFunction(()=>document.querySelector('#audio').src.endsWith('/silent/4'));
+  assert.deepEqual(audio.slice(count),['4']);
+  const releaseLate=await backgroundLookup('5');
+  try {
+    await drag(-110);await touch('touchEnd');await settled(5);
+    await drag(-100);await touch('touchEnd');await settled(6);
+  } finally {releaseLate();}
+  await frames(3);assert.equal(await title(),'Track 6');
+  assert.match(await page.locator('#audio').evaluate(el=>el.src),/\/silent\/6$/);
+
+  // Even when repeat-one is waiting for audio, a manual skip takes priority.
+  await page.evaluate(()=>{Object.defineProperty(document.querySelector('#audio'),'paused',{value:true,configurable:true});document.querySelector('#repeat').click();});
+  const releaseRepeat=await backgroundLookup('6');
+  await page.evaluate(()=>{
+    const audio=document.querySelector('#audio');
+    Object.defineProperty(audio,'ended',{value:true,configurable:true});
+    audio.dispatchEvent(new Event('ended'));
+  });
+  try {await drag(-95);await touch('touchEnd');await settled(7);}
+  finally { releaseRepeat(); }
+  await frames();assert.equal(await title(),'Track 7');
+
+  // A delayed wave page must not block dismissal or start a second URL lookup.
+  await page.click('#stage-close');
+  await page.evaluate(()=>{
+    const audio=document.querySelector('#audio');
+    delete audio.ended;delete audio.paused;
+    document.querySelector('#repeat').click();
+  });
+  let releasePage,releaseURL;
+  wavePage=new Promise(resolve=>{releasePage=resolve;});
+  holdAudio={id:'12',promise:new Promise(resolve=>{releaseURL=resolve;})};
+  await page.click('#wave');
+  await page.waitForFunction(()=>document.querySelector('#audio').src.endsWith('/silent/11'));
+  await page.click('#expand-player');await page.waitForSelector('#stage-art');
+  await settled(11);
+  const loadingPage=page.waitForRequest(r=>r.url().includes('/api/wave?')&&new URL(r.url()).searchParams.has('queue'));
+  await page.evaluate(()=>{
+    const audio=document.querySelector('#audio');
+    Object.defineProperty(audio,'paused',{value:false,configurable:true});
+    audio.dispatchEvent(new Event('playing'));
+  });
+  await loadingPage;
+  try {
+    await drag(-105);await touch('touchEnd');
+    await drag(2,110);await touch('touchEnd');await page.waitForSelector('#stage',{state:'hidden'});
+    await page.click('#expand-player');await settled(11);
+    releasePage();await settled(12);
+  } finally {releasePage();releaseURL();}
+  await page.waitForFunction(()=>document.querySelector('#audio').src.endsWith('/silent/12'));
+  assert.equal(audio.filter(id=>id==='12').length,1);
+  assert.deepEqual(errors,[]);
+  console.log('Touch, release, cancel, rapid swipes, fallback, buttons, queue, landscape, reduced motion, slow audio, repeat-one, pending wave and close/reopen OK');
+} finally {await browser.close();}
