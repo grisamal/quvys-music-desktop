@@ -75,9 +75,15 @@ else{
     try{
       tray=new Tray(nativeImage.createFromPath(icon).resize({width:20,height:20}));
       tray.setToolTip('Quvys Music');tray.on('click',()=>win.show());
-      tray.setContextMenu(Menu.buildFromTemplate([{label:'Открыть',click:()=>win.show()},
-        ...[['Пауза / Продолжить','play'],['Дальше','next'],['Назад','previous']].map(([label,id])=>({label,click:()=>win.webContents.send('control',id)})),
-        {label:'Свернуть в трей',click:()=>win.hide()},{role:'quit',label:'Выйти'}]));
+      const menus={"ru": ["Открыть", "Пауза / Продолжить", "Дальше", "Назад", "Свернуть в трей", "Выйти"], "en": ["Open", "Play / Pause", "Next", "Previous", "Minimize to tray", "Quit"], "es": ["Abrir", "Reproducir / Pausa", "Siguiente", "Anterior", "Minimizar a la bandeja", "Salir"], "fr": ["Ouvrir", "Lecture / Pause", "Suivant", "Précédent", "Réduire dans la zone de notification", "Quitter"], "de": ["Öffnen", "Wiedergabe / Pause", "Weiter", "Zurück", "In den Infobereich minimieren", "Beenden"], "pt": ["Abrir", "Reproduzir / Pausar", "Próxima", "Anterior", "Minimizar para a bandeja", "Sair"], "zh": ["打开", "播放 / 暂停", "下一首", "上一首", "最小化到托盘", "退出"], "ja": ["開く", "再生 / 一時停止", "次の曲", "前の曲", "トレイに最小化", "終了"]};
+      function setTray(language){
+        const [open,toggle,next,back,minimize,quit]=menus[language];
+        tray.setContextMenu(Menu.buildFromTemplate([{label:open,click:()=>win.show()},
+          ...[[toggle,'play'],[next,'next'],[back,'previous']].map(([label,id])=>({label,click:()=>win.webContents.send('control',id)})),
+          {label:minimize,click:()=>win.hide()},{role:'quit',label:quit}]));
+      }
+      setTray('ru');
+      ipcMain.on('ui-language',(e,code)=>{if(valid(e)&&typeof code==='string'&&Object.hasOwn(menus,code))setTray(code);});
     }catch{}
     win.on('closed',()=>app.quit());
     win.once('ready-to-show',()=>win.show());

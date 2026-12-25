@@ -1,3 +1,4 @@
+import { translate as uiText } from './i18n.js';
 import {$, glyph} from './ui.js';
 import {commit, fileTrack, libraryFor, originalFile} from './library.js';
 
@@ -16,10 +17,10 @@ export function collections({state, button, text, notify, select, renderTracks, 
   function bulk() {
     $('bulk').hidden = !selecting;
     $('select-many').setAttribute('aria-pressed',String(selecting));
-    $('select-many').textContent = selecting ? 'Готово' : 'Выбрать';
-    $('bulk-menu').textContent = 'Действия · '+checked.size;
+    $('select-many').textContent = selecting ? uiText('Готово') : uiText('Выбрать');
+    $('bulk-menu').textContent = uiText('Действия · ')+checked.size;
     $('bulk-menu').disabled = !checked.size;
-    $('pick-all').textContent = checked.size ? 'Снять выбор' : 'Выбрать все';
+    $('pick-all').textContent = checked.size ? uiText('Снять выбор') : uiText('Выбрать все');
   }
   function reset() { selecting = false; checked.clear(); bulk(); }
   function refresh() {
@@ -29,7 +30,7 @@ export function collections({state, button, text, notify, select, renderTracks, 
       if (item) {
         state.selected = item;
         state.tracks = item.tracks;
-        setTrackHeader(item, plural(item.tracks.length)+' · На устройстве');
+        setTrackHeader(item, plural(item.tracks.length)+uiText(' · На устройстве'));
         renderTracks();
       } else {
         state.selected = null; state.tracks = []; $('tracks').hidden = true;
@@ -47,7 +48,7 @@ export function collections({state, button, text, notify, select, renderTracks, 
       const data = await libraryFor(scope);
       if (serial !== generation) return;
       entries = data; refresh();
-    } catch { notify('Хранилище недоступно. Разреши хранение данных для плейлистов.'); }
+    } catch { notify(uiText('Хранилище недоступно. Разреши хранение данных для плейлистов.')); }
   }
   if (channel) channel.onmessage = e => { if (e.data === scope) void load(scope); };
   function fail(message) {
@@ -57,7 +58,7 @@ export function collections({state, button, text, notify, select, renderTracks, 
   }
   async function save(action, message, files, visit = false) {
     if (saving) return;
-    if (!scope) return fail('Подожди, пока загрузится профиль.');
+    if (!scope) return fail(uiText('Подожди, пока загрузится профиль.'));
     const account = scope;
     saving = true; dialog.setAttribute('aria-busy','true');
     try {
@@ -69,7 +70,7 @@ export function collections({state, button, text, notify, select, renderTracks, 
       dialog.close(); refresh();
       if (visit) await select(entries.find(l => l.key === action.key));
       const undo = action.type === 'undo' ? null : () => {
-        if (account === scope) void save({type:'undo',revision:data.revision},'Изменение отменено');
+        if (account === scope) void save({type:'undo',revision:data.revision},uiText('Изменение отменено'));
       };
       notify(message, undo);
     } catch (error) { fail(error.message); }
@@ -92,10 +93,10 @@ export function collections({state, button, text, notify, select, renderTracks, 
   async function remote(op,item,{title,tracks,source}={}) {
     if (saving) return;
     const account=state.account;
-    if(!account || (item && !cloud(item)) || (source && !cloud(source)))return fail('Выбери свой плейлист Яндекса.');
+    if(!account || (item && !cloud(item)) || (source && !cloud(source)))return fail(uiText('Выбери свой плейлист Яндекса.'));
     const ids=tracks?.map(t=>({id:t.id.split(':')[0],albumId:t.url?.match(/\/album\/(\d+)\//)?.[1] || t.id.split(':')[1]}));
-    if(ids?.length>40)return fail('Выбери до 40 треков за один раз.');
-    if(ids?.some(t=>!t.albumId))return fail('В Яндекс можно добавить только треки из каталога с указанным альбомом.');
+    if(ids?.length>40)return fail(uiText('Выбери до 40 треков за один раз.'));
+    if(ids?.some(t=>!t.albumId))return fail(uiText('В Яндекс можно добавить только треки из каталога с указанным альбомом.'));
     saving=true;dialog.setAttribute('aria-busy','true');
     const action={op,kind:item?.key.split('/')[1],title,tracks:ids,source:source?.key.split('/')[1]};
     try {
@@ -114,81 +115,81 @@ export function collections({state, button, text, notify, select, renderTracks, 
       renderLibrary();
       if(op==='create')await select(changed);
       else if(state.selected && [item?.key,source?.key].includes(state.selected.key))await select(state.selected);
-      notify(changed.partial ? 'Копия добавлена. Удаление из первого плейлиста не подтверждено — обнови его.' : 'Изменения сохранены в Яндекс Музыке.');
+      notify(changed.partial ? uiText('Копия добавлена. Удаление из первого плейлиста не подтверждено — обнови его.') : uiText('Изменения сохранены в Яндекс Музыке.'));
     } catch(e) {
-      if (state.account===account) fail(e.status===403?'Яндекс не разрешил запись. Можно создать копию на устройстве.' : e.status && e.status<500 ? e.message : 'Нет подтверждения от Яндекса. Обнови коллекцию перед повтором.');
+      if (state.account===account) fail(e.status===403?uiText('Яндекс не разрешил запись. Можно создать копию на устройстве.') : e.status && e.status<500 ? e.message : uiText('Нет подтверждения от Яндекса. Обнови коллекцию перед повтором.'));
     } finally {saving=false;dialog.removeAttribute('aria-busy');}
   }
   function cloudTransfer(tracks,source,target,move) {
-    const hint=move ? 'Сначала добавим треки в «'+target.title+'», затем уберём из «'+source.title+'». Изменения появятся на всех устройствах.'
-      : 'Добавить в «'+target.title+'» на всех устройствах?';
-    sheet('Яндекс Музыка · '+plural(tracks.length),hint);
-    option(move?'Переместить':'Добавить','move',()=>remote(move?'move':'add',target,{tracks,source:move?source:null}));
-    option('Отмена','more',()=>dialog.close());
+    const hint=move ? uiText('Сначала добавим треки в «{target}», затем уберём из «{source}». Изменения появятся на всех устройствах.',{target:target.title,source:source.title})
+      : uiText('Добавить в «{target}» на всех устройствах?',{target:target.title});
+    sheet(uiText('Яндекс Музыка · ')+plural(tracks.length),hint);
+    option(move?uiText('Переместить'):uiText('Добавить'),'move',()=>remote(move?'move':'add',target,{tracks,source:move?source:null}));
+    option(uiText('Отмена'),'more',()=>dialog.close());
   }
   function editor(item, tracks=[], files=[], title='') {
-    sheet(item ? 'Переименовать' : 'Новый плейлист',cloud(item) ? 'В Яндекс Музыке на всех устройствах.' : 'Хранится на этом устройстве в текущем профиле.');
+    sheet(item ? uiText('Переименовать') : uiText('Новый плейлист'),cloud(item) ? uiText('В Яндекс Музыке на всех устройствах.') : uiText('Хранится на этом устройстве в текущем профиле.'));
     const form = document.createElement('form'), field = document.createElement('input');
     field.id = 'list-name'; field.required = true; field.maxLength = 96; field.autocomplete = 'off';
-    field.value = item?.title || title; field.placeholder = 'Например, «В дороге»';
-    const label = text('label','Название','field'); label.append(field);
+    field.value = item?.title || title; field.placeholder = uiText('Например, «В дороге»');
+    const label = text('label',uiText('Название'),'field'); label.append(field);
     const submit = button('button primary'); submit.type = 'submit'; submit.id = 'save-list';
-    submit.textContent = item ? 'Сохранить' : 'Создать плейлист';
+    submit.textContent = item ? uiText('Сохранить') : uiText('Создать плейлист');
     form.append(label);
     const sync=document.createElement('input');sync.type='checkbox';sync.id='create-cloud';
     if(state.account && !item && !tracks.length){
-      const row=text('label','','remember');row.append(sync,'Создать в Яндекс Музыке · приватный');form.append(row);
-      sync.onchange=()=>{$('library-hint').textContent=sync.checked?'Будет доступен в Яндексе на всех устройствах.':'Хранится на этом устройстве в текущем профиле.';};
+      const row=text('label','','remember');row.append(sync,uiText('Создать в Яндекс Музыке · приватный'));form.append(row);
+      sync.onchange=()=>{$('library-hint').textContent=sync.checked?uiText('Будет доступен в Яндексе на всех устройствах.'):uiText('Хранится на этом устройстве в текущем профиле.');};
     }
     form.append(submit); actions.append(form);
     form.onsubmit = e => {
       e.preventDefault();
       if(sync.checked || cloud(item))return void remote(item?'rename':'create',item,{title:field.value});
       const key = item?.key || 'local:'+crypto.randomUUID();
-      void save({type:item?'rename':'create', key,title:field.value,tracks},item?'Название изменено':'Плейлист создан',files,!item);
+      void save({type:item?'rename':'create', key,title:field.value,tracks},item?uiText('Название изменено'):uiText('Плейлист создан'),files,!item);
     };
     field.focus(); field.select();
   }
   function menu(item) {
-    sheet(item.title,item.local ? 'На устройстве · '+plural(item.tracks.length) : 'Яндекс Музыка');
+    sheet(item.title,item.local ? uiText('На устройстве · ')+plural(item.tracks.length) : uiText('Яндекс Музыка'));
     if (item.local) {
-      option('Добавить аудиофайлы','upload',()=>pickFiles(item));
-      option('Переименовать','edit',()=>editor(item));
-      option('Создать копию','copy',()=>editor(null,item.tracks,[],item.title+' · копия'));
-      option('Удалить плейлист','delete',()=>{
-        sheet('Удалить «'+item.title+'»?', 'Оригиналы на диске и треки в других плейлистах сохранятся.');
-        option('Удалить','delete',()=>save({type:'delete',key:item.key},'Плейлист удалён'),true);
-        option('Отмена','move',()=>dialog.close());
+      option(uiText('Добавить аудиофайлы'),'upload',()=>pickFiles(item));
+      option(uiText('Переименовать'),'edit',()=>editor(item));
+      option(uiText('Создать копию'),'copy',()=>editor(null,item.tracks,[],item.title+uiText(' · копия')));
+      option(uiText('Удалить плейлист'),'delete',()=>{
+        sheet(uiText('Удалить «{name}»?',{name:item.title}), uiText('Оригиналы на диске и треки в других плейлистах сохранятся.'));
+        option(uiText('Удалить'),'delete',()=>save({type:'delete',key:item.key},uiText('Плейлист удалён')),true);
+        option(uiText('Отмена'),'move',()=>dialog.close());
       },true);
     } else {
       if(cloud(item)) {
-        option('Переименовать в Яндексе','edit',()=>editor(item));
-        option('Удалить из Яндекс Музыки','delete',()=>{
-          sheet('Удалить «'+item.title+'» из Яндекс Музыки?', 'Плейлист исчезнет на всех устройствах. Это действие нельзя отменить.');
-          option('Удалить из аккаунта','delete',()=>remote('delete',item),true);
-          option('Отмена','move',()=>dialog.close());
+        option(uiText('Переименовать в Яндексе'),'edit',()=>editor(item));
+        option(uiText('Удалить из Яндекс Музыки'),'delete',()=>{
+          sheet(uiText('Удалить «{name}» из Яндекс Музыки?',{name:item.title}), uiText('Плейлист исчезнет на всех устройствах. Это действие нельзя отменить.'));
+          option(uiText('Удалить из аккаунта'),'delete',()=>remote('delete',item),true);
+          option(uiText('Отмена'),'move',()=>dialog.close());
         },true);
       }
       if (item.key===state.selected?.key) {
-        if (state.tracks.length) option('Создать свою копию · '+plural(state.tracks.length),'copy',()=>editor(null,state.tracks,[],item.title));
-        if (!$('remove-list').hidden) option('Убрать из коллекции','delete',()=>{dialog.close();$('remove-list').click();},true);
+        if (state.tracks.length) option(uiText('Создать свою копию · ')+plural(state.tracks.length),'copy',()=>editor(null,state.tracks,[],item.title));
+        if (!$('remove-list').hidden) option(uiText('Убрать из коллекции'),'delete',()=>{dialog.close();$('remove-list').click();},true);
       }
-      option('Добавить по ссылке','plus',()=>{dialog.close();openAdd();});
+      option(uiText('Добавить по ссылке'),'plus',()=>{dialog.close();openAdd();});
     }
   }
   function transfer(tracks,from,target,move) {
-    return save({type:move?'move':'add',key:target.key,tracks,from},(move?'Перенесено в «':'Добавлено в «')+target.title+'»');
+    return save({type:move?'move':'add',key:target.key,tracks,from},move?uiText('Перенесено в «{name}»',{name:target.title}):uiText('Добавлено в «{name}»',{name:target.title}));
   }
   function destination(tracks,source,move=false,files=[]) {
-    sheet(move?'Переместить в…':'Добавить в плейлист',plural(tracks.length));
-    if (!move) option('Новый плейлист','plus',()=>editor(null,tracks,files));
+    sheet(move?uiText('Переместить в…'):uiText('Добавить в плейлист'),plural(tracks.length));
+    if (!move) option(uiText('Новый плейлист'),'plus',()=>editor(null,tracks,files));
     if(!move || source?.local)for (const item of entries) if (item.key !== source?.key) {
       option(item.title,'move',()=>files.length
-        ? save({type:'add',key:item.key,tracks},'Файлы добавлены',files,true)
+        ? save({type:'add',key:item.key,tracks},uiText('Файлы добавлены'),files,true)
         : transfer(tracks,source?.key,item,move));
     }
     if(!tracks.some(t=>t.filename) && (!move || cloud(source)))for(const item of state.owned.filter(cloud)) {
-      if(item.key!==source?.key)option('Яндекс · '+item.title,'move',()=>cloudTransfer(tracks,source,item,move));
+      if(item.key!==source?.key)option(uiText('Яндекс · ')+item.title,'move',()=>cloudTransfer(tracks,source,item,move));
     }
   }
   async function download(track) {
@@ -206,28 +207,28 @@ export function collections({state, button, text, notify, select, renderTracks, 
   function trackMenu(tracks) {
     const source = editable(), t = tracks[0];
     if (!t) return;
-    sheet(tracks.length === 1 ? t.title : plural(tracks.length), tracks.length === 1 ? t.artist : 'Выбрано в плейлисте');
-    option('Добавить в плейлист','plus',()=>destination(tracks,source));
-    if (source && (source.local ? entries : state.owned.filter(cloud)).length > 1) option('Переместить в другой плейлист','move',()=>destination(tracks,source,true));
-    option('Слушать дальше','queue',()=>{dialog.close();queueNext(tracks);});
-    if (tracks.length === 1 && t.filename) option('Скачать оригинал','download',()=>download(t));
-    if (tracks.length === 1 && t.url) option('Открыть в Яндекс Музыке','move',()=>{
+    sheet(tracks.length === 1 ? t.title : plural(tracks.length), tracks.length === 1 ? t.artist : uiText('Выбрано в плейлисте'));
+    option(uiText('Добавить в плейлист'),'plus',()=>destination(tracks,source));
+    if (source && (source.local ? entries : state.owned.filter(cloud)).length > 1) option(uiText('Переместить в другой плейлист'),'move',()=>destination(tracks,source,true));
+    option(uiText('Слушать дальше'),'queue',()=>{dialog.close();queueNext(tracks);});
+    if (tracks.length === 1 && t.filename) option(uiText('Скачать оригинал'),'download',()=>download(t));
+    if (tracks.length === 1 && t.url) option(uiText('Открыть в Яндекс Музыке'),'move',()=>{
       dialog.close();window.open(t.url,'_blank','noopener,noreferrer');
     });
-    if (cloud(source)) option('Убрать из плейлиста Яндекса','delete',()=>{
-      sheet('Убрать из «'+source.title+'»?',plural(tracks.length)+' · На всех устройствах в Яндексе.');
-      option('Убрать','delete',()=>remote('remove',source,{tracks}),true);
-      option('Отмена','move',()=>dialog.close());
+    if (cloud(source)) option(uiText('Убрать из плейлиста Яндекса'),'delete',()=>{
+      sheet(uiText('Убрать из «{name}»?',{name:source.title}),plural(tracks.length)+uiText(' · На всех устройствах в Яндексе.'));
+      option(uiText('Убрать'),'delete',()=>remote('remove',source,{tracks}),true);
+      option(uiText('Отмена'),'move',()=>dialog.close());
     },true);
     if (source?.local) {
       const index = source.tracks.findIndex(x=>x.id===t.id);
-      if (tracks.length===1 && index>0) option('Выше','arrow',()=>reorder(tracks,source.tracks[index-1].id));
-      if (tracks.length===1 && index<source.tracks.length-1) option('Ниже','arrow',()=>reorder(tracks,source.tracks[index+2]?.id)).classList.add('down');
-      option('Убрать из плейлиста','delete',()=>save({type:'remove',key:source.key,tracks},'Убрано из плейлиста'),true);
+      if (tracks.length===1 && index>0) option(uiText('Выше'),'arrow',()=>reorder(tracks,source.tracks[index-1].id));
+      if (tracks.length===1 && index<source.tracks.length-1) option(uiText('Ниже'),'arrow',()=>reorder(tracks,source.tracks[index+2]?.id)).classList.add('down');
+      option(uiText('Убрать из плейлиста'),'delete',()=>save({type:'remove',key:source.key,tracks},uiText('Убрано из плейлиста')),true);
     }
   }
   function reorder(tracks,before) {
-    if (current()) void save({type:'order',key:current().key,tracks,before},'Порядок изменён');
+    if (current()) void save({type:'order',key:current().key,tracks,before},uiText('Порядок изменён'));
   }
   function pickFiles(target) { dialog.close(); fileTarget = target; $('files').click(); }
   function readDuration(file) {
@@ -252,7 +253,7 @@ export function collections({state, button, text, notify, select, renderTracks, 
       const files = Array.from(input);
       if (!files.length) return;
       const tracks = files.map(fileTrack);
-      if (files.length>6) notify('Читаем файлы: '+files.length+'…');
+      if (files.length>6) notify(uiText('Читаем файлы: ')+files.length+'…');
       for (let start=0; start<files.length; start+=6) {
         await Promise.all(files.slice(start,start+6).map(async (file,i)=>{
           tracks[start+i].duration=await readDuration(file);
@@ -260,8 +261,8 @@ export function collections({state, button, text, notify, select, renderTracks, 
         if(account!==scope)return;
       }
       const records = files.map((file,i)=>({file,id:tracks[i].id}));
-      if (target) void save({type:'add',key:target.key,tracks},'Добавлено: '+plural(files.length),records);
-      else if (!entries.length) editor(null,tracks,records,'Мои файлы');
+      if (target) void save({type:'add',key:target.key,tracks},uiText('Добавлено: ')+plural(files.length),records);
+      else if (!entries.length) editor(null,tracks,records,uiText('Мои файлы'));
       else destination(tracks,null,false,records);
     } catch (e) {fail(e.message);}
   }
@@ -322,8 +323,8 @@ export function collections({state, button, text, notify, select, renderTracks, 
       b.append(glyph(name)); b.title = label; b.ariaLabel = label+' · '+track.title;
       b.onclick = action; li.append(b);
     };
-    if (track.filename) tool('download','Скачать',()=>download(track));
-    tool('more','Действия',()=>trackMenu(tracks()));
+    if (track.filename) tool('download',uiText('Скачать'),()=>download(track));
+    tool('more',uiText('Действия'),()=>trackMenu(tracks()));
   }
   function endDrag() {
     drag = null;document.body.classList.remove('dragging');

@@ -1,3 +1,4 @@
+import { translate as uiText } from './i18n.js';
 // Album suffixes and reissued recordings can give a song several catalog IDs.
 const baseId = track => String(track.id).split(":")[0];
 const normalize = value => String(value || "").normalize("NFKC").toLowerCase()
@@ -120,7 +121,7 @@ export async function discover({wave, queue, uid, disliked, liked, fetchPage, va
     const fresh = freshTracks(rows, queue, uid, disliked);
     if (fresh.length) return rank(fresh,queue,uid,wave.settings.mix,liked).map(track => ({...track, cursor}));
   }
-  const error = new Error("Пока только повторы. Попробуй другую настройку волны или повтори позже.");
+  const error = new Error(uiText("Пока только повторы. Попробуй другую настройку волны или повтори позже."));
   error.code = "no_fresh_tracks";
   throw error;
 }

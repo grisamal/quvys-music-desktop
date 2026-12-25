@@ -1,3 +1,4 @@
+import { translate as uiText } from './i18n.js';
 const $ = id => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -40,7 +41,7 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
     if (!stage.open) return;
     const track = state.queue[state.current+1] || (!state.wave && !state.queueIsLikes ? state.queue[0] : null);
     $("stage-upnext").querySelector("strong").textContent = track
-      ? [track.title, track.artist].filter(Boolean).join(" · ") : state.wave ? "Моя волна" : "Мне нравится";
+      ? [track.title, track.artist].filter(Boolean).join(" · ") : state.wave ? uiText("Моя волна") : uiText("Мне нравится");
     queue();
   }
   function progress() {
@@ -57,18 +58,18 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
     const elapsed = time(Number(seek.value)), total = seek.disabled ? "0:00" : time(Number(seek.max));
     $("stage-elapsed").textContent = elapsed;
     $("stage-duration").textContent = total;
-    seek.setAttribute("aria-valuetext",elapsed + " из " + total);
+    seek.setAttribute("aria-valuetext",elapsed + uiText(" из ") + total);
     seek.style.setProperty("--progress", (100 * seek.value / seek.max) + "%");
   }
   function controls() {
     const paused = getAudio().paused;
     const waveActive = state.wave && !paused && !getAudio().ended;
     $("wave").firstElementChild.textContent = waveActive ? "pause" : "play_arrow";
-    $("wave").setAttribute("aria-label", waveActive ? "Приостановить мою волну" : "Моя волна");
+    $("wave").setAttribute("aria-label", waveActive ? uiText("Приостановить мою волну") : uiText("Моя волна"));
     open.disabled = !state.queue[state.current];
     if (!stage.open) return;
     $("stage-play").firstElementChild.textContent = paused ? "play_arrow" : "pause";
-    $("stage-play").ariaLabel = paused ? "Воспроизвести" : "Пауза";
+    $("stage-play").ariaLabel = paused ? uiText("Воспроизвести") : uiText("Пауза");
     $("stage-play").disabled = $("play").disabled;
     $("stage-artist").textContent = $("now-artist").textContent;
     for (const id of ["like","dislike"]) {
@@ -86,7 +87,7 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
     if (displayed !== track) {
       seeking = false;
       $("stage-title").textContent = track.title;
-      $("stage-source").textContent = state.wave ? "Моя волна" : state.queueTitle || "Сейчас играет";
+      $("stage-source").textContent = state.wave ? uiText("Моя волна") : state.queueTitle || uiText("Сейчас играет");
       const small = track.art || "";
       const large = small.replace(/\/100x100(?=\/|\?|$)/, "/600x600");
       art.hidden = !large;

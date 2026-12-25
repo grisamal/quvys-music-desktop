@@ -52,13 +52,15 @@ jobs:
           merge-multiple: true
       - run: |
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          ## Фонотека · Исправлен вход по токену
+          ## Quvys Music · Восемь языков и удобный плеер на телефоне
 
-          [Открыть в браузере](https://music-quvys.duckdns.org/) · [Установка](https://github.com/quvys/quvys-music-desktop#установка) · [Вход в Яндекс](https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md)
+          [Открыть в браузере](https://music-yandex.duckdns.org/) · [Установка](https://github.com/quvys/quvys-music-desktop#установка) · [Вход в Яндекс](https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md)
 
-          Кнопка «Получить токен на Яндексе» открывает страницу выдачи токена в отдельной вкладке. Скопируйте только значение токена, вернитесь в исходное окно Фонотеки и вставьте его в поле «Личный OAuth-токен». Если вас вернуло на сайт из старой версии, там появится исправленная ссылка.
+          Выбирайте язык прямо на экране входа. На телефоне второстепенные действия собраны в меню •••. Там же — инструкция для iPhone и Android.
 
-          ![Вход по токену](https://raw.githubusercontent.com/quvys/quvys-music-desktop/main/token.png)
+          Choose from eight interface languages. Open the mobile menu for Home Screen instructions tailored to your device.
+
+          ![Quvys Music](https://raw.githubusercontent.com/quvys/quvys-music-desktop/main/desktop.png)
 
           ### Возможности версии 3
 

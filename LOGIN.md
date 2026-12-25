@@ -1,6 +1,6 @@
 # Вход в Quvys Music
 
-[Скачать приложение](https://github.com/quvys/quvys-music-desktop/releases/latest) · [Открыть Фонотеку](https://music-quvys.duckdns.org/) · [Справка Яндекс ID](https://yandex.ru/dev/id/doc/ru/access)
+[Скачать приложение](https://github.com/quvys/quvys-music-desktop/releases/latest) · [Открыть Фонотеку](https://music-yandex.duckdns.org/) · [Справка Яндекс ID](https://yandex.ru/dev/id/doc/ru/access)
 
 При первом запуске окно входа откроется само. Позже нажми **«Войти»** в правом верхнем углу или **«Как подключиться»** в боковом меню. Чтобы слушать свои файлы, выбери **«Продолжить без входа»**.
 

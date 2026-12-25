@@ -11,15 +11,22 @@
   <link rel="stylesheet" href="/player.css">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/mobile.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/touch.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Quvys Music">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <aside class="sidebar" aria-label="Коллекция">
     <button class="brand" id="brand" aria-label="Фонотека, главная"><span class="brand-mark" data-glyph="mark"></span>Quvys <b>Music</b></button>
+    <label class="language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span aria-hidden="true">RU</span><select id="app-language" aria-label="Язык интерфейса"></select></label>
     <nav>
+      <button id="phone-more" class="button-icon" aria-haspopup="dialog" aria-controls="phone-options" aria-label="Открыть меню" data-glyph="more"></button>
       <button class="nav-button active" id="home"><span class="icon" aria-hidden="true">queue_music</span> Коллекция</button>
       <button id="queue-open" class="nav-button" title="Очередь" aria-label="Очередь"><span data-glyph="queue"></span><span>Очередь</span></button>
-      <button id="equalize" class="nav-button"><span class="icon">graphic_eq</span> Эквалайзер</button>
+      <button id="equalize" class="nav-button"><span class="icon" aria-hidden="true">graphic_eq</span> Эквалайзер</button>
       <button class="nav-button" id="add" title="Добавить по ссылке" aria-label="Добавить по ссылке"><span class="icon" aria-hidden="true">link</span><span>По ссылке</span></button>
       <button class="nav-button" id="create-list" title="Новый плейлист" aria-label="Новый плейлист"><span data-glyph="plus"></span><span>Новый плейлист</span></button>
     </nav>
@@ -34,9 +41,9 @@
   <main>
     <header class="topbar">
       <form class="search global" id="global" role="search">
-        <button class="button-icon" aria-label="Искать"><span class="icon">search</span></button>
+        <button class="button-icon" aria-label="Искать"><span class="icon" aria-hidden="true">search</span></button>
         <input id="query" type="search" maxlength="140" placeholder="Поиск музыки" aria-label="Поиск по всей музыке" required>
-        <button type="button" class="button-icon" id="clear-search" aria-label="Закрыть поиск" hidden><span class="icon">close</span></button>
+        <button type="button" class="button-icon" id="clear-search" aria-label="Закрыть поиск" hidden><span class="icon" aria-hidden="true">close</span></button>
       </form>
       <button class="button quiet" id="account"><span class="account-dot"></span><span id="account-label">Войти</span></button>
     </header>
@@ -45,7 +52,7 @@
       <div class="hero-content">
         <h1 id="hero-title">Твоя музыка</h1>
         <p id="hero-description"></p>
-        <button id="wave" hidden><span class="icon">play_arrow</span><span>Моя волна</span></button>
+        <button id="wave" hidden><span class="icon" aria-hidden="true">play_arrow</span><span>Моя волна</span></button>
         <div class="wave-tools">
         <button id="tune" class="button quiet" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg><span>Настроить</span></button>
         <button id="discover" aria-pressed="false" title="Больше незнакомой музыки" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10 3c.8 6.7 2.3 8.2 9 9-6.7.8-8.2 2.3-9 9-.8-6.7-2.3-8.2-9-9 6.7-.8 8.2-2.3 9-9Z"/><path d="M19 1v6m-3-3h6"/></svg>Больше нового</button>
@@ -54,6 +61,10 @@
         <button id="permissions" class="button quiet" hidden>Проверить разрешения</button>
       </div>
     </section>
+    <aside id="install-hint" hidden>
+      <button id="install-how" aria-haspopup="dialog" aria-controls="install-guide"><img src="/assets/quvys.png" alt="" width="40" height="40"><span><strong>На экран «Домой»</strong><small>Открывай плеер одним касанием.</small></span><b>Показать как</b></button>
+      <button id="hide-install" class="button-icon" aria-label="Скрыть подсказку"><span class="icon" aria-hidden="true">close</span></button>
+    </aside>
     <section id="results" hidden><div id="catalog"></div></section>
     <section id="collection" class="collection" aria-labelledby="collection-title">
       <div class="section-top">
@@ -89,7 +100,7 @@
   <div id="toast" class="toast" role="status" hidden></div>
   <input type="file" id="files" multiple accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.webm" hidden>
   <dialog id="library-dialog" aria-labelledby="library-title">
-    <button type="button" class="button-icon close" data-close aria-label="Закрыть"><span class="icon">close</span></button>
+    <button type="button" class="button-icon close" data-close aria-label="Закрыть"><span class="icon" aria-hidden="true">close</span></button>
     <h2 id="library-title"></h2><p id="library-hint"></p><div id="library-actions"></div><p id="library-error" role="alert" hidden></p>
   </dialog>
 
@@ -108,7 +119,7 @@
       </div>
       <div class="timeline"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1" value="0" step="0.1" aria-label="Позиция воспроизведения" disabled><span id="duration">0:00</span></div>
     </div>
-    <div class="actions"><button id="screen" class="button-icon" aria-label="На весь экран" title="На весь экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button><button id="mini" class="button-icon" title="Мини-плеер"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1"/></svg></button>
+    <div class="actions"><button id="screen" class="button-icon" aria-label="На весь экран" title="На весь экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button><button id="mini" aria-label="Мини-плеер" class="button-icon" title="Мини-плеер"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1"/></svg></button>
       <button id="dislike" class="button-icon" title="Не рекомендовать" aria-label="Не рекомендовать" disabled><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg></button>
       <button id="like" class="button-icon" title="Мне нравится" aria-label="Мне нравится" disabled><svg viewBox="0 0 24 24"><path d="M12 21 3.6 12.6C-2 6 6 0 12 6.4 18 0 26 6 20.4 12.6Z"/></svg></button>
       <button id="lyrics" class="button-icon" title="Текст песни" aria-label="Текст песни" disabled><svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6"/></svg></button>
@@ -153,24 +164,24 @@
     <div id="stage-status" role="status" hidden></div>
   </dialog>
 
-  <dialog id="tuning">
+  <dialog id="tuning" aria-labelledby="tuning-title">
     <form id="tune-form">
-      <button type="button" class="button-icon close" data-close aria-label="Закрыть"><span class="icon">close</span></button>
-      <h2>Настроить волну</h2>
+      <button type="button" class="button-icon close" data-close aria-label="Закрыть"><span class="icon" aria-hidden="true">close</span></button>
+      <h2 id="tuning-title">Настроить волну</h2>
       <div id="choices"></div>
       <div class="tune-bottom"><button class="button primary">Включить волну</button><button type="reset" class="button quiet">Сбросить</button></div>
     </form>
   </dialog>
-  <dialog id="words">
-    <div class="words-head"><div><h2 id="song"></h2><p id="performer"></p></div><button class="button-icon" data-close aria-label="Закрыть"><span class="icon">close</span></button></div>
+  <dialog id="words" aria-labelledby="song">
+    <div class="words-head"><div><h2 id="song"></h2><p id="performer"></p></div><button class="button-icon" data-close aria-label="Закрыть"><span class="icon" aria-hidden="true">close</span></button></div>
     <div id="lines"></div>
     <div class="words-foot"><button id="words-play" class="button-icon" aria-label="Пауза"></button><span id="words-time"></span><button class="button quiet" id="follow">К текущей строке</button><a href="https://lrclib.net/" target="_blank" rel="noopener noreferrer">LRCLIB</a></div>
   </dialog>
   <dialog id="auth-dialog" aria-labelledby="headline">
     <div class="welcome-art" aria-hidden="true"><div class="wordmark"><span class="brand-mark" data-glyph="mark"></span>Quvys Music</div><div class="record"><i data-glyph="mark"></i></div><div class="welcome-caption">Музыка в<br><em>твоём ритме.</em></div></div>
     <div class="login-sheet">
-      <button type="button" class="button-icon close" id="cancel-login" aria-label="Закрыть"><span class="icon">close</span></button>
-      <small class="eyebrow">Фонотека</small><h2 id="headline" tabindex="-1">Подключи Музыку</h2>
+      <button type="button" class="button-icon close" id="cancel-login" aria-label="Закрыть"><span class="icon" aria-hidden="true">close</span></button>
+      <label class="language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span aria-hidden="true">RU</span><select id="login-language" aria-label="Язык интерфейса"></select></label><small class="eyebrow">Фонотека</small><h2 id="headline" tabindex="-1">Подключи Музыку</h2>
       <p id="login-note"></p>
       <div class="methods" aria-label="Способ входа"><button id="by-id" aria-pressed="true">Яндекс ID</button><button id="use-existing" aria-pressed="false">По токену</button></div>
       <section id="direct-access">
@@ -197,17 +208,35 @@
       <div class="login-bottom"><button id="guest">Продолжить без входа</button><a id="login-help" target="_blank" rel="noopener noreferrer" href="https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md">Помощь ↗</a></div>
     </div>
   </dialog>
-  <dialog id="desk-panel"><button class="button-icon close" data-close aria-label="Закрыть"><span class="icon">close</span></button><h2 id="panel-title"></h2><div id="panel-body"></div></dialog>
-  <dialog id="add-dialog">
+  <dialog id="desk-panel" aria-labelledby="panel-title"><button class="button-icon close" data-close aria-label="Закрыть"><span class="icon" aria-hidden="true">close</span></button><h2 id="panel-title"></h2><div id="panel-body"></div></dialog>
+  <dialog id="add-dialog" aria-labelledby="add-title">
     <form id="add-form">
       <button type="button" class="button-icon close" data-close aria-label="Закрыть"><span class="icon" aria-hidden="true">close</span></button>
       <div class="dialog-icon"><span class="icon" aria-hidden="true">link</span></div>
-      <h2>Добавить плейлист</h2>
+      <h2 id="add-title">Добавить плейлист</h2>
       <p>В Яндекс Музыке открой плейлист, выбери «Поделиться» и скопируй ссылку.</p>
       <label class="field">Ссылка на плейлист<input id="playlist-link" type="url" placeholder="https://music.yandex.ru/playlists/…" autocomplete="off" required></label>
       <p id="add-error" class="form-error" role="alert" hidden></p>
       <button class="button primary" type="submit"><span class="icon" aria-hidden="true">add</span> Добавить</button>
     </form>
+  </dialog>
+  <dialog id="phone-options" class="phone-sheet" aria-labelledby="phone-title">
+    <button class="button-icon close" data-close aria-label="Закрыть меню"><span class="icon" aria-hidden="true">close</span></button>
+    <h2 id="phone-title">Меню</h2>
+    <button data-trigger="queue-open" class="menu-option"><span data-glyph="queue"></span>Очередь</button>
+    <button data-trigger="add" class="menu-option"><span class="icon" aria-hidden="true">link</span>Добавить по ссылке</button>
+    <button data-trigger="sync" class="menu-option"><span class="icon" aria-hidden="true">refresh</span>Обновить коллекцию</button>
+    <button data-trigger="shuffle" class="menu-option"><span data-glyph="shuffle"></span>Перемешать</button>
+    <button data-trigger="repeat" class="menu-option"><span data-glyph="repeat"></span><span id="phone-repeat">Повтор плейлиста</span></button>
+    <button id="phone-install" class="menu-option" hidden><span data-glyph="plus"></span>На экран «Домой»</button>
+    <button data-trigger="help" class="menu-option"><span data-glyph="help"></span>Вход и помощь</button>
+  </dialog>
+  <dialog id="install-guide" class="phone-sheet" aria-labelledby="install-title">
+    <button class="button-icon close" data-close aria-label="Закрыть"><span class="icon" aria-hidden="true">close</span></button>
+    <small class="eyebrow" id="install-platform"></small><h2 id="install-title">Добавь Фонотеку на главный экран</h2>
+    <ol class="steps" id="install-steps"></ol>
+    <button class="button primary" id="native-install" hidden>Установить</button>
+    <button class="button quiet" id="install-done">Понятно</button>
   </dialog>
 </body>
 </html>

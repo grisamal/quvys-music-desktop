@@ -1,4 +1,6 @@
 import { assets } from "./assets.mjs";
+// Only cache bytes of bundled public files, bounded by the build manifest.
+const decodedAssets = new Map();
 import {writePlaylist} from './playlists.mjs';
 
 const API = "https://api.music.yandex.net";
@@ -363,9 +365,14 @@ export default {
     const asset = assets[url.pathname === "/" ? "/index.html" : url.pathname];
     if (!asset || !Array.isArray(asset)) return new Response("Страница не найдена", { status: 404, headers });
     const [mime, encoded] = asset;
-    const body = request.method === "HEAD" ? null : Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    let body = null;
+    if (request.method !== 'HEAD') {
+      if (!decodedAssets.has(asset)) decodedAssets.set(asset, typeof Buffer !== 'undefined'
+        ? Buffer.from(encoded,'base64') : Uint8Array.from(atob(encoded), c=>c.charCodeAt(0)));
+      body = decodedAssets.get(asset);
+    }
     return new Response(body, {
-      headers: { ...headers, "Content-Type": mime, "Cache-Control": mime.startsWith("text/html") ? "no-cache" : "public, max-age=3600" },
+      headers: { ...headers, "Content-Type": mime, "Cache-Control": mime.startsWith("text/html") || mime.includes("manifest") ? "no-cache" : url.searchParams.get('v') === '__QUVYS_ASSET_REVISION__' ? "public, max-age=31536000, immutable" : "public, max-age=3600" },
     });
   },
 };

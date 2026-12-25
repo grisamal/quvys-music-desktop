@@ -2,12 +2,21 @@
   <img src="assets/quvys.png" width="76" alt="">
   <h1>Quvys Music</h1>
   <p>Фонотека для Windows, Linux, macOS и браузера</p>
-  <p><a href="https://github.com/quvys/quvys-music-desktop/releases/latest"><strong>Скачать приложение</strong></a> · <a href="https://music-quvys.duckdns.org/"><strong>Открыть сайт</strong></a> · <a href="LOGIN.md">Как войти</a> · <a href="NOTICE.md">Лицензии</a></p>
+  <p><a href="https://github.com/quvys/quvys-music-desktop/releases/latest"><strong>Скачать приложение</strong></a> · <a href="https://music-yandex.duckdns.org/"><strong>Открыть сайт</strong></a> · <a href="LOGIN.md">Как войти</a> · <a href="NOTICE.md">Лицензии</a></p>
 </div>
 
 ![Коллекция, Моя волна и плеер с сохранённой позицией](desktop.png)
 
 Независимый плеер на Electron. Собери плейлисты из своих аудиофайлов или подключи Яндекс Музыку для доступа к своей коллекции и рекомендациям. Для локальных файлов вход не нужен.
+
+## На телефоне · Mobile
+
+[Открыть Quvys Music](https://music-yandex.duckdns.org/) · [Open the player](https://music-yandex.duckdns.org/)
+
+На iPhone откройте сайт в Safari → «Поделиться» → «На экран Домой» → «Добавить». На Android откройте меню ⋮ → «Добавить на главный экран» или «Установить приложение». Повторно открыть инструкцию можно через меню •••. Для каталога нужен интернет. Сеанс и локальные файлы привязаны к браузеру, профилю и домену. На [прежнем адресе](https://music-quvys.duckdns.org/) сохранённая там библиотека остаётся доступной.
+
+Use the globe on the sign-in screen or next to the library to choose Русский, English, Español, Français, Deutsch, Português, 简体中文 or 日本語. Automatic mode follows the browser’s preferred languages and falls back to English. On iPhone use Safari → Share → Add to Home Screen. On Android open the browser menu → Add to Home screen or Install app. Local files stay on your device. Quvys Music is an independent player. Yandex Music availability and features depend on your account and region.
+
 
 ## Установка
 

@@ -1,0 +1,57 @@
+.language{position:relative;display:inline-flex;gap:7px;align-items:center;justify-content:center;min-width:68px;min-height:44px;padding:7px 12px;font-weight:750;font-size:13px;color:#dedede;border-radius:22px;background:#ffffff09;border:1px solid #ffffff16;cursor:pointer;flex:none;align-self:flex-start}
+.language svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
+.language select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.language:focus-within,.language:hover{outline:2px solid var(--accent);outline-offset:1px;color:var(--accent)}
+.sidebar>.language{order:4;margin:0 8px}.login-sheet>.language{margin-bottom:14px}.login-sheet .eyebrow{display:none}
+#phone-more{display:none}.phone-sheet{width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:24px}
+.phone-sheet h2{padding-right:38px;margin:4px 0 22px;font-size:23px;line-height:1.22}.phone-sheet .menu-option{min-height:49px;display:flex;text-align:start;justify-content:flex-start;white-space:normal}.phone-sheet .menu-option>span:first-child{color:var(--accent)}
+.phone-sheet .button{width:100%;margin-top:8px}.phone-sheet .close,#auth-dialog .close{width:44px;height:44px}
+#install-hint{display:flex;align-items:center;border-radius:18px;background:linear-gradient(105deg,#241f10,#151515 83%);border:1px solid #ffda2626;margin-top:14px;padding:6px;gap:3px}
+#install-how{display:flex;min-width:0;flex:1;gap:11px;text-align:start;align-items:center;padding:8px;flex-wrap:wrap;border-radius:13px}#install-how img{border-radius:11px}#install-how>span{display:grid;gap:3px;flex:1 1 150px;min-width:0;line-height:1.3;overflow-wrap:anywhere}
+#install-how strong{font-size:.88rem}#install-how small{font-size:.76rem;color:#ccc}#install-how b{font-size:.79rem;color:var(--accent)}#hide-install{flex:0 0 44px;height:44px}.mobile-site #get-app{display:none!important}
+.hero h1,#wave span:last-child,.steps li,.button,.methods button,.login-bottom,.login-sheet,.menu-option{overflow-wrap:anywhere;min-width:0;white-space:normal}
+.login-bottom,.list-tools,.wave-tools{flex-wrap:wrap}.login-sheet{max-width:100%}.sidebar .source,.sidebar .nav-button{white-space:normal;overflow-wrap:anywhere}.list-tools{max-width:100%}
+#account-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.menu-option{white-space:normal;text-align:start}.section-top>div{min-width:0}#wave span:last-child{line-height:1.14}
+@media(max-width:800px){
+ .sidebar>.language{order:0;margin:0 0 0 auto;align-self:center}.sidebar #phone-more{display:flex;width:44px;height:44px;background:#ffffff09}
+ .sidebar nav #queue-open,.sidebar nav #add,.sidebar nav #create-list,body #get-app{display:none!important}
+ .sidebar{padding-top:calc(7px + env(safe-area-inset-top));gap:8px}.topbar{padding-block:10px 15px}.hero{min-height:clamp(196px,27svh,284px)}.hero-content{gap:12px}.hero p{max-width:92%}
+ .login-sheet>.language{margin-bottom:11px}.welcome-art{display:none}#auth-dialog .login-sheet{padding:18px 20px 20px}#auth-dialog h2{font-size:clamp(23px,6.2vw,30px);padding-right:0}#auth-dialog .steps{font-size:.84rem;gap:10px;margin-bottom:14px}.login-sheet input:not([type=checkbox]),.field input{font-size:16px}.methods button,#fallback,.login-bottom>*{min-height:44px}.login-bottom{gap:4px 12px;align-items:center}.login-bottom a{display:flex;align-items:center}
+ .collection-actions .button,.wave-tools #tune,#discover,.track-tools .button,.music-row>.button-icon,.button-icon.card-more,body #list-menu,#add-files{min-height:44px;min-width:44px}.music-row>.button-icon{width:44px}.global .button-icon{width:40px}
+ #panel-body label:not(.remember){grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere}#panel-body label:not(.remember) input[type=range]{grid-column:1/-1;grid-row:2;height:34px}
+ body.phone-layout:not(.compact){--playbar:calc(84px + env(safe-area-inset-bottom))}
+ body.phone-layout:not(.compact):has(#mini) .player{display:grid;height:var(--playbar);grid-template-areas:'now controls' 'seek seek';grid-template-columns:minmax(0,1fr) auto;grid-template-rows:50px 25px;gap:1px 4px;padding:5px max(10px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(10px,env(safe-area-inset-left));align-items:center}
+ body.phone-layout:not(.compact) .player .actions{display:none!important}body.phone-layout .player .now-playing{grid-area:now;min-width:0}body.phone-layout .player .playback{display:contents}
+ body.phone-layout:not(.compact) .player .transport{grid-area:controls;display:flex;gap:0}body.phone-layout:not(.compact) .player .transport :is(#previous,#next,#play){height:44px;width:44px}body.phone-layout .player .timeline{grid-area:seek;display:flex;width:100%;margin:0;gap:7px}body.phone-layout .player .timeline #seek{height:25px;flex:1;min-width:50px}
+ body.phone-layout .now-cover{width:40px;height:40px}body.phone-layout #expand-player{min-height:44px;max-width:100%}.phone-sheet{margin:auto auto max(12px,env(safe-area-inset-bottom));border-radius:24px}
+}
+@media(max-width:550px){.collection .section-top{display:flex;flex-wrap:wrap;align-items:center}.collection .section-top>div:first-child{display:contents}.collection .section-top h2{flex:1 1 100px}.collection-actions{max-width:100%;flex-wrap:wrap}.collection .section-top p{order:3;flex-basis:100%}.collection .section-top p:empty{display:none}#install-how b{margin-inline-start:51px}#install-how{row-gap:4px}.track-top .list-tools{flex-wrap:wrap}.language{padding:6px 9px;min-width:62px}}
+@media(max-width:380px){#auth-dialog .login-sheet{padding:14px}.sidebar{gap:5px}#auth-dialog .methods button{font-size:.76rem}.player .now-text>span{font-size:.71rem}.language{min-width:58px;gap:5px}.hero h1,#wave{font-size:29px}.sidebar .brand{font-size:15px}}
+@media(max-height:450px) and (max-width:800px){.hero{min-height:152px}.hero-content{padding-block:16px}.phone-sheet{max-height:calc(100dvh - 24px)}}
+
+/* Wide touch screens keep the desktop library and the mobile actions menu. */
+@media (min-width:801px) {
+  .mobile-site .sidebar #phone-more {display:flex;justify-self:start;width:44px;height:44px}
+  .mobile-site .sidebar #phone-more::after {content:attr(aria-label);font:600 14px/1.3 Manrope,system-ui,sans-serif;white-space:nowrap;margin-left:10px}
+  .mobile-site .sidebar nav #phone-more {width:100%;justify-content:flex-start;padding:0 12px;border-radius:12px}
+  .sidebar>.language {margin-top:0}
+}
+@media (max-width:800px) {
+  .phone-sheet {max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)))}
+  .phone-sheet .menu-option {width:100%;gap:13px;line-height:1.35}
+  #install-hint:has(#install-how:focus-visible) {outline:2px solid var(--accent)}
+  .phone-layout:has(#results:not([hidden])) #install-hint {display:none}
+  #install-steps li {text-wrap:pretty}
+  .phone-layout #account {min-height:44px}
+  .phone-layout .player #expand-player {min-width:0}
+  .phone-layout .track-tools {max-width:100%}
+  .phone-layout .track-tools .search {min-width:0}
+  .phone-layout #hero-action {max-width:100%}
+}
+@media (max-width:550px) {
+  #install-how {display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center}
+  #install-how img {grid-row:1/3}
+  #install-how b {margin:0;grid-column:2}
+  #install-how small {display:none}
+  .phone-layout .player .now-text {min-width:0}
+}

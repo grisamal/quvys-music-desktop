@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Quvys Music",
+  "short_name": "Quvys Music",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#060606",
+  "theme_color": "#060606",
+  "icons": [
+    {
+      "src": "/assets/app-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/assets/app-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}
