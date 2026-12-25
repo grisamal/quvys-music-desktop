@@ -1,11 +1,19 @@
-import { discover, heard } from "./radio.js";
+import { discover, heard, learn } from "./radio.js";
 import { animateWave } from "./visual.js";
 import { setupPlayer } from "./player.js";
+import { $, browserID, desktop, web, preference, glyph } from './ui.js';
+import { collections } from './collections.js';
+import { snapshot, metadata } from './library.js';
+import { setupLogin } from './login.js';
 
 let player;
-const $ = (id) => document.getElementById(id);
+const browser = web ? browserID() : null;
+$('get-app').hidden = !web;
+$('mini').hidden = $('equalize').hidden = !desktop;
+$('screen').hidden = !desktop && !document.fullscreenEnabled;
 let audio = $("audio");
 let standby = $("standby");
+const currentTrack=()=>state.queue[state.current];
 let preparation = null;
 const demo = {
   key: "653a7ef1-2f03-2fe0-b023-a29e03228246",
@@ -19,6 +27,8 @@ const state = {
   likes: [], tracks: [], displayLimit: 80, queue: [], queueIsLikes: false,
   current: -1, selectionRequest: 0, playbackRequest: 0,
 };
+const library = collections({state,button,text,notify,select,renderTracks,renderLibrary,setTrackHeader,filteredTracks,plural,openAdd,queueNext,requestJson});
+const openAuth = setupLogin({state,requestJson,showAccount,renderLibrary});
 
 function readSaved() {
   try {
@@ -53,6 +63,9 @@ function sessionExpired() {
 }
 
 async function requestJson(path, { background = false, ...options } = {}) {
+  if (browser) options.headers = {...options.headers,'X-Fonoteka-Client':browser};
+  const timeout = AbortSignal.timeout(path==='/api/connect'?130000:path==='/api/playlists'?55000:25000);
+  options.signal = options.signal ? AbortSignal.any([options.signal,timeout]) : timeout;
   const response = await fetch(path, { ...options, credentials: "same-origin", cache: "no-store" });
   const result = await response.json().catch(() => ({}));
   options.signal?.throwIfAborted();
@@ -125,13 +138,17 @@ function time(seconds) {
 }
 
 let toastTimer;
-function notify(message) {
+function notify(message, undo) {
   const toast = $("stage").open ? $("stage-status") : $("toast");
   $("toast").hidden = $("stage-status").hidden = true;
   toast.textContent = message;
+  if (undo) {
+    const action = button('undo'); action.textContent = 'Отменить';
+    action.onclick = () => {toast.hidden=true;undo();}; toast.append(action);
+  }
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 4200);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, undo ? 7000 : 4200);
 }
 
 function showError(id, message) {
@@ -143,7 +160,18 @@ function libraryItems() {
   const items = state.account
     ? [{ key: "likes", title: "Мне нравится", url: "https://music.yandex.ru/collection", label: "Треки с лайком" }, ...state.owned, ...state.saved]
     : [demo, ...state.saved];
-  return Array.from(new Map(items.reverse().map((item) => [item.key, item])).values()).reverse();
+  const saved = Array.from(new Map(items.reverse().map((item) => [item.key, item])).values()).reverse();
+  return [...library.items(), ...saved];
+}
+
+function playlistArt(item) {
+  const art=tile(item.art, item.key==='likes'?'graphic_eq':'album');
+  if (item.key==='likes') {
+    art.classList.add('liked-cover'); art.replaceChildren($('like').querySelector('svg').cloneNode(true));
+  } else {
+    art.classList.add('disc','hue-'+([...item.title].reduce((sum,x)=>(sum*31+x.codePointAt(0))>>>0,0)%6));
+  }
+  return art;
 }
 
 function renderLibrary() {
@@ -151,23 +179,30 @@ function renderLibrary() {
   $("library-list").replaceChildren(...items.filter((item) => item.key !== demo.key).map((item) => {
     const row = button("side-playlist");
     row.setAttribute("aria-current", String(state.selected?.key === item.key));
-    row.append(tile(item.art, item.key === "likes" ? "graphic_eq" : "album"), text("span", item.title));
+    row.append(playlistArt(item), text("span", item.title));
+    library.card(row,item);
     row.addEventListener("click", () => void select(item));
     return row;
   }));
   $("playlist-grid").replaceChildren(...items.map((item) => {
     const row = button("playlist-card");
     row.setAttribute("aria-current", String(state.selected?.key === item.key));
-    const label = item.label ?? (item.count == null ? "Плейлист" : plural(item.count));
+    const label = item.label ?? ((item.count == null ? "Плейлист" : plural(item.count)) + (item.local?' · На устройстве':' · Яндекс'));
     const copy = text("span", "", "card-copy");
     copy.append(text("strong", item.title), text("small", label));
-    row.append(tile(item.art, item.key === "likes" ? "graphic_eq" : "album"), copy, icon("play_arrow"));
+    row.append(playlistArt(item), copy);
+    library.card(row,item);
     row.addEventListener("click", () => void select(item));
-    return row;
+    const container = text('div','','card-shell');container.append(row);
+    if (row.classList.contains('writable')) {
+      const menu = button('button-icon card-more'); menu.ariaLabel='Действия · '+item.title;
+      menu.append(glyph('more')); menu.onclick=()=>library.menu(item);container.append(menu);
+    }
+    return container;
   }));
-  $("side-hint").hidden = Boolean(state.account || state.identity || state.saved.length);
+  $("side-hint").hidden = Boolean(state.account || state.identity || items.length>1);
   $("sync").hidden = !state.account;
-  $("account-label").textContent = state.account ? state.account.name : "Подключить Музыку";
+  $("account-label").textContent = state.account ? state.account.name : "Войти";
   $("account").title = state.account ? "Отключить Яндекс" : "Подключить Музыку";
   $("account").ariaLabel = state.account ? state.account.name + " · Отключить Яндекс" : "Подключить Музыку";
   if (state.identity) {
@@ -197,16 +232,17 @@ function renderLibrary() {
     $("hero-action").hidden=false;
     $("hero-action").textContent=state.musicStatus===403 ? "Открыть Яндекс Музыку" : "Подключить Музыку";
   }
-  $("collection-note").textContent = state.account
-    ? (state.owned.length ? "" : "Можешь добавить плейлист из Яндекс Музыки по ссылке.")
-    : "Открой пример или добавь свой плейлист по ссылке.";
+  $("collection-note").textContent = library.items().length ? '' : 'Добавь свои файлы или плейлист по ссылке.';
   $("collection-note").hidden = !$("collection-note").textContent;
 }
 
 function setTrackHeader(item, message) {
   $("track-heading").textContent = item.title;
   $("tracks-note").textContent = message;
-  $("open-playlist").href = item.url;
+  $("open-playlist").hidden = !item.url;
+  if(item.url) $("open-playlist").href = item.url;
+  $('add-files').hidden = !item.local;
+  $('empty-list').hidden = !item.local || Boolean(item.tracks.length);
   $("remove-list").hidden = !state.saved.some((saved) => saved.key === item.key);
 }
 
@@ -219,6 +255,7 @@ async function likesBatch(offset, likes = state.likes, options) {
 }
 
 async function select(item, prefetched = null) {
+  library.reset();
   if (!item.catalog) closeSearch(false);
   const request = ++state.selectionRequest;
   state.selected = item;
@@ -244,7 +281,9 @@ async function select(item, prefetched = null) {
       if (state.tracks.length && item.startRequest === state.playbackRequest) void playSelection(0);
       return;
     }
-    if (item.key === "likes") {
+    if (item.local) {
+      state.tracks = item.tracks;
+    } else if (item.key === "likes") {
       const likes = await api("likes", { uid: state.account.uid });
       const tracks = await likesBatch(0, likes);
       if (request !== state.selectionRequest) return;
@@ -258,7 +297,7 @@ async function select(item, prefetched = null) {
       state.tracks = data.tracks;
     }
     const count = state.selected.key === "likes" ? state.likes.length : state.tracks.length;
-    const message = count ? plural(count) + (!state.account ? " · Доступные фрагменты" : "") : "Пока нет доступных треков";
+    const message = item.local ? plural(count)+' · На устройстве' : count ? plural(count) + (!state.account ? " · Доступные фрагменты" : "") : "Пока нет доступных треков";
     setTrackHeader(state.selected, message);
     renderTracks();
   } catch (error) {
@@ -288,9 +327,9 @@ function renderTracks() {
     position.append(text("span", String(index + 1), "track-num"), icon("play_arrow"));
     const copy = text("span", "");
     copy.append(text("span", track.title, "track-name"), text("small", track.artist));
-    row.append(position, tile(track.art), copy, text("small", track.album, "album-name"), text("span", time(track.duration), "track-time"));
-    row.addEventListener("click", () => void playSelection(index));
+    row.append(position, tile(track.art), copy, text("small", track.album, "album-name"), text("span", track.duration ? time(track.duration) : '—', "track-time"));
     item.append(row);
+    library.trackRow(item,row,track,()=>playSelection(index));
     return item;
   }));
   if (!rows.length && $("filter").value.trim()) {
@@ -321,14 +360,15 @@ function setPlayingLabel() {
 
 function setPlayer(track = null) {
   updateActions(track);
+  if ($('words').open && track?.filename) $('words').close();
   if ($("words").open && track && track.id !== wordsId) void loadWords(track);
   $("now-title").textContent = track?.title || "Трек не выбран";
   $("now-artist").textContent = track ? track.artist : "Выбери музыку из плейлиста";
   $("now-cover").hidden = !track?.art;
   if (track?.art) $("now-cover").src = track.art;
   else $("now-cover").removeAttribute("src");
-  $("open-track").hidden = !track;
-  if (track) $("open-track").href = track.url;
+  $("open-track").hidden = !track?.url;
+  if (track?.url) $("open-track").href = track.url;
   $("play").disabled = !track;
   $("previous").disabled = !track;
   $("next").disabled = !track;
@@ -339,18 +379,20 @@ function setPlayer(track = null) {
 
 function setTimeline() {
   syncWords();
-  const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
-  $("elapsed").textContent = time(audio.currentTime);
+  const loaded = Number.isFinite(audio.duration) && audio.duration > 0;
+  const duration = loaded ? audio.duration : currentTrack()?.duration || 0;
+  $("elapsed").textContent = time(audio.currentTime || state.resumeAt);
   $("duration").textContent = time(duration);
-  $("seek").disabled = !duration;
+  $("seek").disabled = !duration || (!loaded && audio.hasAttribute('src'));
   $("seek").max = duration || 1;
-  $("seek").value = audio.currentTime || 0;
+  $("seek").value = audio.currentTime || state.resumeAt || 0;
   player?.progress();
 }
 
 function resetAudio(element) {
   element.pause();
   if (element.hasAttribute("src")) {
+    if(element.src.startsWith('blob:')) URL.revokeObjectURL(element.src);
     element.removeAttribute("src");
     element.load();
   }
@@ -365,6 +407,11 @@ function cancelPreparation() {
 }
 
 async function streamFor(track, full, options) {
+  if (track.filename) {
+    const file = await library.file(track.id);
+    options?.signal?.throwIfAborted();
+    return {url:URL.createObjectURL(file),preview:false};
+  }
   const result = await api("audio", full ? { id: track.id, full: 1 } : { id: track.id }, options);
   if (full && result.preview) throw new Error("Яндекс выдал только фрагмент. Повтори запрос или открой трек в Яндекс Музыке.");
   if (!result.url) throw new Error("Не удалось получить ссылку на трек.");
@@ -374,7 +421,7 @@ async function streamFor(track, full, options) {
 function moreWave(wave, queue, valid, options) {
   const account = state.account;
   return discover({
-    wave, queue, uid: account?.uid, disliked: ratings.dislikes,
+    wave, queue, uid: account?.uid, disliked: ratings.dislikes, liked:ratings.likes,
     fetchPage: query => api("wave", query, options),
     valid: () => account === state.account && !options?.signal?.aborted && valid()
   });
@@ -517,6 +564,7 @@ function failed(attempt) {
 async function playIndex(index, prepared = null, retry = 0, skipped = 0, position = 0) {
   const track = state.queue[index];
   if (!track) return;
+  state.resumeAt = position;
   clearAttempt();
   const request = ++state.playbackRequest;
   if (!retry || listening?.track !== track) finishListening("skip");
@@ -590,6 +638,7 @@ async function playIndex(index, prepared = null, retry = 0, skipped = 0, positio
 }
 
 function playSelection(index) {
+  state.resumeAt = 0;
   state.queueTitle = state.selected?.title;
   state.queue = [...state.tracks];
   state.wave = state.selected?.key === "wave" ? state.selected : null;
@@ -598,6 +647,56 @@ function playSelection(index) {
   state.queueOffset = state.likesOffset;
   return playIndex(index);
 }
+
+function queueNext(tracks) {
+  if(!currentTrack()) {
+    state.queue=tracks.map(metadata);state.current=0;state.queueTitle='Очередь';
+    state.resumeAt=0;state.queueIsLikes=false;state.wave=null;
+    setPlayer(currentTrack());setTimeline();
+  } else {
+    cancelPreparation();
+    const ids = new Set(tracks.map(t=>t.id));
+    state.queue = [...state.queue.slice(0,state.current+1),...tracks.map(metadata),
+      ...state.queue.slice(state.current+1).filter(t=>!ids.has(t.id))];
+    if (state.wave && state.selected===state.wave) {state.tracks=[...state.queue];renderTracks();}
+    player?.upNext();prepareNext();
+  }
+  rememberQueue(true);notify('В очереди: '+plural(tracks.length));
+}
+
+let profileScope = '', lastSave = 0;
+function rememberQueue(force=false) {
+  if (!profileScope || !currentTrack() || (!force && Date.now()-lastSave<5000)) return;
+  lastSave=Date.now();
+  const position=audio.ended ? 0 : audio.currentTime || state.resumeAt || 0;
+  preference.set('quvys.resume.'+profileScope,JSON.stringify(snapshot(state.queue,state.current,position,state.queueTitle)));
+}
+function profileChanged() {
+  const scope = String(state.account?.uid || 'guest');
+  if(scope===profileScope)return;
+  rememberQueue(true);
+  profileScope=scope;
+  if(state.queue.length) {
+    state.playbackRequest++;clearAttempt();cancelPreparation();resetAudio(audio);
+    state.current=-1;state.queue=[];state.wave=null;state.queueIsLikes=false;
+    listening=null;state.resumeAt=0;setPlayer();setTimeline();
+  }
+  void library.load(scope);
+  try {settings=JSON.parse(preference.get('radio-settings.'+scope,preference.get('radio-settings','{}')));} catch {settings={};}
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) settings = {};
+  drawSettings();
+  try {
+    const saved=JSON.parse(preference.get('quvys.resume.'+scope,'null'));
+    if(!Array.isArray(saved?.queue)||!saved.queue[saved.current]?.id)return;
+    state.queue=saved.queue;state.current=saved.current;state.queueTitle=saved.title;
+    state.resumeAt=saved.position || 0;
+    setPlayer(currentTrack());
+    setTimeline();
+    if (state.resumeAt) $('now-artist').textContent='Продолжить с '+time(state.resumeAt)+' · '+currentTrack().artist;
+  } catch { /* Invalid or expired local snapshot. */ }
+}
+window.addEventListener('pagehide',()=>rememberQueue(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)rememberQueue(true);});
 
 async function next(automatic = false, skipped = 0) {
   if(automatic && loop===0 && successor()===0 && !state.wave)return;
@@ -640,7 +739,7 @@ function previous() {
 
 async function toggle() {
   if (!audio.paused) audio.pause();
-  else if (!audio.src) await playIndex(state.current);
+  else if (!audio.src) await playIndex(state.current,null,0,0,state.resumeAt || 0);
   else {
     try {
       await audio.play();
@@ -655,7 +754,8 @@ function showAccount(profile) {
   state.account = profile.account;
   state.identity = null;
   state.musicStatus = null;
-  void loadRatings();
+  profileChanged();
+  state.ratingsReady = loadRatings();
   state.owned = profile.owned;
   if (profile.libraryStatus) notify("Не удалось загрузить плейлисты. Нажми «Обновить коллекцию».");
   renderLibrary();
@@ -684,6 +784,7 @@ async function restoreAccount() {
 }
 
 function disconnect() {
+  rememberQueue(true);
   state.selectionRequest++;
   state.playbackRequest++;
   clearAttempt();
@@ -706,6 +807,7 @@ function disconnect() {
   $("tracks").hidden = true;
   setPlayer();
   setTimeline();
+  profileChanged();
   renderLibrary();
 }
 
@@ -714,111 +816,14 @@ function openAdd() {
   $("add-dialog").showModal();
 }
 
-let step=0;
-const guide=[
- ["Твоя музыка. Твой ритм.","Открой любимые плейлисты и настрой «Мою волну». Начать можно без аккаунта — послушай фрагменты и попробуй поиск."],
- ["Доступ только на устройстве","Quvys Music — независимый клиент. Вход через Яндекс ID и запросы к Музыке идут прямо в Яндекс. Введённый вручную ключ получает только API Музыки. Для синхронных текстов название песни и артист отправляются в LRCLIB, когда ты открываешь текст."],
- ["Вход через Яндекс","На следующем шаге нажми «Войти с Яндекс ID». В браузере выбери свой аккаунт или создай новый. Проверь название music-quvys и разрешения. Подтверди доступ, если согласен."],
- ["Подключи Музыку","Открой Яндекс ID и разреши доступ. Вставь код со страницы oauth.yandex.ru/verification_code целиком. Сохрани заглавные и строчные буквы. Никому не отправляй код."]
-];
-function showStep(n){
-  step=n;
-  document.querySelectorAll(".dots i").forEach((dot,i)=>dot.classList.toggle("current",i<=n));
-  $("step").textContent="ШАГ 0"+(n+1)+"   /   04";
-  $("headline").textContent=guide[n][0];$("description").textContent=guide[n][1];
-  $("auth-error").textContent="";
-  $("yandex-code").removeAttribute("aria-invalid");
-  $("back").hidden=n===0;$("skip").hidden=$("advance").hidden=n===3;
-  $("direct-access").hidden=$("remember-row").hidden=n!==3;
-  $("desktop-login").hidden=$("code-form").hidden=true;
-  $("use-existing").textContent="У меня есть токен";
-  $("local-key").value=$("yandex-code").value="";
-  window.desktop.cancel();
-  if(n===3)$("yandex-start").focus();
-}
-function openAuth(){
-  $("auth-dialog").showModal();showStep(localStorage.getItem("welcomed")?3:0);
-}
-$("skip").onclick=()=>showStep(3);$("back").onclick=()=>showStep(Math.max(0,step-1));
-$("advance").onclick=()=>showStep(Math.min(3,step+1));
-$("guest").onclick=()=>$("auth-dialog").close();
-const authDialog=$("auth-dialog");
-let connecting=false;
-authDialog.addEventListener("close",()=>{
-  localStorage.setItem("welcomed","1");window.desktop.cancel();
-  $("local-key").value=$("yandex-code").value="";
-});
-authDialog.addEventListener("cancel",e=>{if(connecting)e.preventDefault();});
-$("use-existing").onclick=()=>{
-  const existing=$("desktop-login").hidden;
-  $("desktop-login").hidden=!existing;
-  $("code-form").hidden=true;$("yandex-code").value=$("local-key").value="";
-  $("use-existing").textContent=existing?"Скрыть поле токена":"У меня есть токен";
-  $("auth-error").textContent="";
-  if(existing)$("local-key").focus();
-};
-async function authorizeDesktop(action){
-  if(connecting)return;
-  connecting=true;
-  authDialog.querySelectorAll("button").forEach(b=>b.disabled=true);
-  $("yandex-code").readOnly=true;
-  $("auth-error").textContent="Подключаемся…";
-  try{
-    const result=await action();
-    if(result.ready){
-      $("code-form").hidden=false;$("desktop-login").hidden=true;
-      $("use-existing").textContent="У меня есть токен";
-      $("auth-error").textContent="";$("yandex-code").focus();
-    }else if(result.account){showAccount(result);authDialog.close();}
-    else if(result.identity){
-      state.identity=result.identity;
-      state.musicStatus=result.musicStatus;
-      renderLibrary();
-      authDialog.close();
-    }else {
-      $("auth-error").textContent=result.message||"Нет доступа к Музыке.";
-      if(result.inputError){
-        $("yandex-code").setAttribute("aria-invalid","true");
-        $("yandex-code").focus();
-        $("yandex-code").select();
-      }
-      if(result.restart){
-        $("code-form").hidden=true;
-        $("yandex-code").value="";
-      }
-    }
-  }catch{$("auth-error").textContent="Не удалось подключиться. Повтори вход.";}
-  finally{
-    connecting=false;
-    $("yandex-code").readOnly=false;
-    authDialog.querySelectorAll("button").forEach(b=>b.disabled=false);
-  }
-}
-$("yandex-code").oninput=()=>{
-  $("yandex-code").removeAttribute("aria-invalid");
-  if(!connecting)$("auth-error").textContent="";
-};
-$("yandex-start").onclick=()=>{
-  $("yandex-code").removeAttribute("aria-invalid");
-  $("yandex-code").value=$("local-key").value="";
-  void authorizeDesktop(()=>window.desktop.begin());
-};
-for(const [form,field,method] of [["desktop-login","local-key","login"],["code-form","yandex-code","finish"]]){
-  $(form).onsubmit=e=>{
-    e.preventDefault();
-    if(connecting)return;
-    const value=$(field).value.trim();
-    if(method==="login" || value.length>48 || /[=:/#?]/.test(value))$(field).value="";
-    void authorizeDesktop(()=>window.desktop[method](value,$("save-key").checked));
-  };
-}
-
-for (const id of ["add", "add-section"]) $(id).addEventListener("click", openAdd);
+$('add').addEventListener('click',openAdd);
+$('brand').onclick=()=>$('home').click();
 $("account").addEventListener("click", async () => {
   if (!state.account && !state.identity) {
     openAuth();
     return;
   }
+  if(!confirm('Выйти из Яндекс ID на этом устройстве?'))return;
   setAuthBusy(true);
   try {
     await sessionRequest("DELETE");
@@ -836,7 +841,9 @@ async function startWave(restartWave = false) {
   $("discover").disabled = $("wave").disabled = true;
   $("wave").setAttribute("aria-busy","true");
   try {
-    await select({ key: "wave", title: "Моя волна", settings: {...settings}, url: "https://music.yandex.ru/", startRequest: state.playbackRequest });
+    const account=state.account;
+    await Promise.race([state.ratingsReady,new Promise(resolve=>setTimeout(resolve,1200))]);
+    if(state.account===account) await select({ key: "wave", title: "Моя волна", settings: {...settings}, url: "https://music.yandex.ru/", startRequest: state.playbackRequest });
   } finally {
     $("discover").disabled = $("wave").disabled = false;
     $("wave").removeAttribute("aria-busy");
@@ -853,7 +860,7 @@ $("hero-action").addEventListener("click", () => {
   if (state.account) $("collection-title").scrollIntoView({ block: "start" });
   else openAuth();
 });
-$("home").addEventListener("click", () => {closeSearch(true); window.scrollTo({top:0});});
+$("home").addEventListener("click", () => {closeSearch(true);state.selected=null;state.tracks=[];library.reset();renderLibrary();window.scrollTo({top:0});});
 for (const element of document.querySelectorAll("[data-close]")) {
   element.addEventListener("click", () => element.closest("dialog").close());
 }
@@ -887,7 +894,7 @@ $("sync").addEventListener("click", async () => {
     const owned = await api("library", { uid: account.uid });
     if (state.account !== account) return;
     state.owned = owned;
-    void loadRatings();
+    state.ratingsReady=loadRatings();
     renderLibrary();
     notify("Коллекция обновилась.");
   } catch (error) {
@@ -935,7 +942,15 @@ $("play-all").addEventListener("click", () => {
 $("play").addEventListener("click", () => void toggle());
 $("next").addEventListener("click", () => void next());
 $("previous").addEventListener("click", previous);
-$("seek").addEventListener("input", () => { if (Number.isFinite(audio.duration)) audio.currentTime = +$("seek").value; });
+function seekTo(position) {
+  if (Number.isFinite(audio.duration)) audio.currentTime=position;
+  else if (!audio.hasAttribute('src') && currentTrack()) {
+    state.resumeAt=position;
+    $('now-artist').textContent='Продолжить с '+time(position)+' · '+currentTrack().artist;
+    setTimeline();rememberQueue(true);
+  }
+}
+$("seek").addEventListener("input", () => seekTo(+$("seek").value));
 $("volume").addEventListener("input", () => { audio.muted = false; audio.volume = +$("volume").value; });
 $("mute").addEventListener("click", () => { audio.muted = !audio.muted; });
 $("now-cover").addEventListener("error", () => { $("now-cover").hidden = true; });
@@ -959,7 +974,11 @@ for (const element of [audio, standby]) {
   onActive("seeking",()=>{ if (listening) listening.seeking=true; });
   onActive("seeked",()=>{ if (listening) {listening.last=audio.currentTime; listening.seeking=false;} });
   onActive("timeupdate", countListening);
+  onActive('timeupdate',()=>{if(!audio.paused)rememberQueue();});
+  onActive('pause',()=>{if(audio.hasAttribute('src'))rememberQueue(true);});
   onActive("playing", () => {
+    state.resumeAt = 0;
+    rememberQueue(true);
     startListening();
     player?.controls();
     if (active) {
@@ -998,8 +1017,6 @@ const choices = {
   mix:["Подборка",{"":"Всё",favorite:"Любимое",discover:"Незнакомое",popular:"Популярное"}]
 };
 let settings = {};
-try { settings = JSON.parse(localStorage.getItem("radio-settings")) || {}; } catch {}
-if (typeof settings !== "object" || Array.isArray(settings)) settings={};
 function drawSettings() {
   const values = [];
   $("choices").replaceChildren();
@@ -1023,7 +1040,7 @@ function drawSettings() {
 drawSettings();
 $("discover").onclick = () => {
   settings.mix = settings.mix === "discover" ? "" : "discover";
-  try { localStorage.setItem("radio-settings",JSON.stringify(settings)); } catch {}
+  preference.set('radio-settings.'+profileScope,JSON.stringify(settings));
   drawSettings();
   void startWave(true);
 };
@@ -1031,7 +1048,7 @@ $("tune").onclick=()=>{drawSettings();$("tuning").showModal();};
 $("tune-form").onsubmit=e=>{
   e.preventDefault();
   settings=Object.fromEntries(new FormData(e.target));
-  try { localStorage.setItem("radio-settings",JSON.stringify(settings)); } catch {}
+  preference.set('radio-settings.'+profileScope,JSON.stringify(settings));
   $("tuning").close(); drawSettings(); void startWave(true);
 };
 
@@ -1040,12 +1057,11 @@ const post = (name,body)=>api(name,{},{
 });
 let ratings={likes:new Set(),dislikes:new Set()};
 let ratingPending=false;
-const currentTrack=()=>state.queue[state.current];
 function updateActions(track=currentTrack()) {
-  $("lyrics").disabled=!track;
+  $("lyrics").disabled=!track || !!track.filename;
   for (const kind of ["likes","dislikes"]) {
     const el=$(kind.slice(0,-1));
-    el.disabled=!track || ratingPending;
+    el.disabled=!track || !!track.filename || ratingPending;
     const on=!!track && ratings[kind].has(track.id.split(":")[0]);
     el.setAttribute("aria-pressed",String(on));
     el.title=kind==="likes" ? (on?"Убрать из любимых":"Мне нравится") : (on?"Снова рекомендовать":"Не рекомендовать");
@@ -1081,6 +1097,13 @@ async function rate(kind) {
       ratings[kind==="likes"?"dislikes":"likes"].delete(id);
     }
     if (entry) sendEvent((remove?"un":"") + (kind==="likes"?"like":"dislike"),entry);
+    if(!remove) learn(account.uid,track,kind==='likes'?2:-3);
+    if (!remove && kind==='dislikes' && state.wave && currentTrack()===track) {
+      cancelPreparation();
+      state.queue=state.queue.filter((t,i)=>i<=state.current || t.id.split(':')[0]!==id);
+      if (state.selected===state.wave) {state.tracks=[...state.queue];renderTracks();}
+      void next();
+    }
     notify(remove?"Отметка снята":kind==="likes"?"Добавлено в «Мне нравится»":"Яндекс больше не будет рекомендовать этот трек");
     if (state.selected?.key==="likes") {
       const selected=state.selected;
@@ -1115,8 +1138,8 @@ function sendEvent(event,entry) {
 function startListening() {
   const track=currentTrack();
   if (!state.wave || !track) return;
-  if (listening?.track !== track) heard(state.account?.uid, track);
   if (!track.cursor) return;
+  if (listening?.track !== track) heard(state.account?.uid, track);
   if (listening?.track===track) { listening.last=audio.currentTime; return; }
   listening={track,id:track.id,cursor:track.cursor,seconds:0,last:audio.currentTime};
   if (!startedWaves.has(track.cursor)) {
@@ -1132,7 +1155,11 @@ function countListening() {
 }
 function finishListening(event) {
   if (!listening) return;
-  countListening(); sendEvent(event,listening); listening=null;
+  countListening();
+  const {track,seconds}=listening;
+  if (event==='trackFinished' || seconds>=Math.max(30,track.duration*.75)) learn(state.account?.uid,track,1);
+  else if (event==='skip' && seconds<15) learn(state.account?.uid,track,-1);
+  sendEvent(event,listening); listening=null;
 }
 
 let searchSerial=0;
@@ -1235,20 +1262,28 @@ $("words").onclose=()=>{wordsId=null;lines=[];};
 $("words-play").onclick=()=>void toggle();
 for (const event of ["wheel","touchstart"]) $("lines").addEventListener(event,()=>{follow=false;},{passive:true});
 $("follow").onclick=()=>{follow=true;syncWords(true);};
-void restoreAccount().then(()=>{if(!state.account&&!localStorage.getItem("welcomed"))openAuth();});
+const returnedFromLogin = new URLSearchParams(location.search).get('login');
+void restoreAccount().then(()=>{
+  profileChanged();
+  if (!state.account && (!preference.get('quvys.welcome.3') || returnedFromLogin)) {
+    openAuth(Boolean(returnedFromLogin));
+    if(returnedFromLogin) $('auth-error').textContent=state.identity ? 'Яндекс ID подключён. Доступ к коллекции пока не предоставлен.' : 'Вход не завершён. Попробуй другой способ.';
+  }
+});
 
-player = setupPlayer({state, getAudio: () => audio, playIndex, previous, next, toggle, time});
+player = setupPlayer({state, getAudio: () => audio, playIndex, previous, next, toggle, time, seekTo});
 
 
-window.desktop.onControl(id=>$(id)?.click());
-window.desktop.onMode(on=>{document.body.classList.toggle("compact",on);if(on)$("stage").close();});
+window.desktop?.onControl(id=>$(id)?.click());
+window.desktop?.onMode(on=>{document.body.classList.toggle("compact",on);if(on)$("stage").close();});
 $("mini").onclick=()=>window.desktop.mini();
-$("screen").onclick=()=>window.desktop.fullscreen();
+$("screen").onclick=()=>desktop ? window.desktop.fullscreen() : (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(()=>notify('Полноэкранный режим недоступен.'));
 $("repeat").onclick=()=>{
   loop=(loop+1)%3;
-  $("repeat").textContent=loop===2?"↻¹":"↻";
+  $("repeat").classList.toggle('one',loop===2);
   $("repeat").setAttribute("aria-pressed",String(loop!==0));
   $("repeat").title=["Без повтора","Повтор плейлиста","Повтор трека"][loop];
+  $('repeat').ariaLabel=$('repeat').title;
   notify($("repeat").title);cancelPreparation();prepareNext();
 };
 $("shuffle").onclick=()=>{
@@ -1260,7 +1295,7 @@ $("shuffle").onclick=()=>{
     state.queue = [...state.queue.slice(0,state.current+1), ...order];
     if (state.selected === state.wave) { state.tracks=[...state.queue]; renderTracks(); }
   } else { state.queue=[state.queue[state.current],...order];state.current=0; }
-  cancelPreparation();prepareNext();notify("Очередь перемешана.");
+  cancelPreparation();prepareNext();rememberQueue(true);notify("Очередь перемешана.");
 };
 function panel(name){
   $("panel-title").textContent=name;$("panel-body").replaceChildren();$("desk-panel").showModal();
@@ -1290,7 +1325,7 @@ for(const el of [audio,standby]){
   el.addEventListener("pause",()=>{if(el===audio&&!el.ended)stopBlend();});
   el.addEventListener("seeking",()=>{if(el===audio)stopBlend();});
   el.addEventListener("timeupdate",()=>{
-    if(!ctx||el!==audio||blending||el.paused||el.seeking||!preparation?.result||standby.readyState<3||localStorage.getItem("fade")!=="1")return;
+    if(!ctx||el!==audio||blending||el.paused||el.seeking||!preparation?.result||standby.readyState<3||preference.get('fade')!=='1')return;
     const left=el.duration-el.currentTime;if(!(left>0.3&&left<2.1))return;
     blending=true;standby.volume=el.volume;standby.muted=el.muted;
     const a=levels.get(el).gain,b=levels.get(standby).gain,t=ctx.currentTime;
@@ -1307,7 +1342,7 @@ function initSound(){
     const input=ctx.createGain();let node=input;
     filters=bands.map(([,hz,kind],i)=>{
       const filter=ctx.createBiquadFilter();filter.type=kind;filter.frequency.value=hz;
-      filter.gain.value=Number(localStorage.getItem("eq"+i))||0;node.connect(filter);node=filter;return filter;
+      filter.gain.value=Number(preference.get("eq"+i))||0;node.connect(filter);node=filter;return filter;
     });
     analyser=ctx.createAnalyser();analyser.fftSize=256;node.connect(analyser);analyser.connect(ctx.destination);
     for(const element of [audio,standby]){
@@ -1316,19 +1351,22 @@ function initSound(){
   }
   void ctx.resume();
 }
-document.addEventListener("pointerdown",initSound,{once:true});
-document.addEventListener("keydown",initSound,{once:true});
+// Web and loopback use native media elements, including on mobile browsers.
+if (desktop) {
+  document.addEventListener('pointerdown',initSound,{once:true});
+  document.addEventListener('keydown',initSound,{once:true});
+}
 $("equalize").onclick=()=>{
   initSound();const body=panel("Эквалайзер");
   bands.forEach(([title],i)=>{
     const label=document.createElement("label"),range=document.createElement("input"),value=document.createElement("span");
     range.type="range";range.min=-12;range.max=12;range.value=filters[i].gain.value;
-    range.oninput=()=>{filters[i].gain.setTargetAtTime(+range.value,ctx.currentTime,.025);value.textContent=range.value+" дБ";localStorage.setItem("eq"+i,range.value);};
+    range.oninput=()=>{filters[i].gain.setTargetAtTime(+range.value,ctx.currentTime,.025);value.textContent=range.value+" дБ";preference.set("eq"+i,range.value);};
     range.oninput();label.append(title,range,value);body.append(label);
   });
   const fade=document.createElement("input"),option=document.createElement("label");
-  fade.type="checkbox";fade.checked=localStorage.getItem("fade")==="1";
-  fade.onchange=()=>{localStorage.setItem("fade",fade.checked?"1":"0");if(!fade.checked)stopBlend();};
+  fade.type="checkbox";fade.checked=preference.get("fade")==="1";
+  fade.onchange=()=>{preference.set("fade",fade.checked?"1":"0");if(!fade.checked)stopBlend();};
   option.className="remember";option.append(fade,"Плавный переход между треками · 2 с");body.append(option);
   const reset=document.createElement("button");reset.className="button quiet";reset.textContent="Сбросить";
   reset.onclick=()=>body.querySelectorAll("input[type=range]").forEach(s=>{s.value=0;s.oninput();});body.append(reset);
@@ -1339,5 +1377,5 @@ animateWave($("ribbon"), () => audio, () => {
   analyser.getByteFrequencyData(meter);
   return (meter[1]+meter[2]+meter[3]+meter[4]+meter[5])/1275;
 });
-$("volume").value=localStorage.getItem("volume")??"0.8";audio.volume=+$("volume").value;
-$("volume").addEventListener("input",()=>localStorage.setItem("volume",$("volume").value));
+$("volume").value=preference.get('volume','0.8');audio.volume=+$("volume").value;
+$("volume").addEventListener("input",()=>preference.set("volume",$("volume").value));

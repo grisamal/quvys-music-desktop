@@ -2,7 +2,7 @@
 set -eu
 [ "$(uname -s)" = Linux ] || { echo "Требуется Linux" >&2; exit 1; }
 [ "$(uname -m)" = x86_64 ] || { echo "Для этой архитектуры см. раздел «Сборка» в README" >&2; exit 1; }
-base=https://github.com/grisamal/quvys-music-desktop/releases/latest/download
+base=https://github.com/quvys/quvys-music-desktop/releases/latest/download
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
@@ -19,12 +19,15 @@ release=$(mktemp -d "$dest/quvys/release.XXXXXXXX")
 mv squashfs-root "$release/app"
 printf '#!/bin/sh\nexec "%s/app/quvys-music-desktop" "$@"\n' "$release" > "$HOME/.local/bin/quvys-desktop"
 chmod +x "$HOME/.local/bin/quvys-desktop"
-cat > "$dest/applications/quvys-desktop.desktop" <<DESKTOP
+entry="$dest/applications/quvys-music.desktop"
+if [ -f "$dest/applications/quvys-desktop.desktop" ]; then entry="$dest/applications/quvys-desktop.desktop"; fi
+cat > "$entry" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Quvys Music
 Exec="$release/app/quvys-music-desktop"
 Icon=$release/app/quvys-music-desktop.png
+StartupWMClass=Quvys Music
 Terminal=false
 Categories=AudioVideo;Audio;Player;
 DESKTOP

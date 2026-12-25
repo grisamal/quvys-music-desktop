@@ -1,10 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discover, freshTracks, heard } from '../site/radio.js';
+import { discover, freshTracks, heard, learn, rank } from '../site/radio.js';
 
 const song = (id, title = 'Трек ' + id, artist = 'Группа') => ({ id: String(id), title, artist });
 const ids = tracks => tracks.map(item => item.id);
 const options = () => ({wave: {settings: {mix:'discover'}}, queue: [], uid: 80, valid: () => true});
+
+test('spreads artists across pages and preserves the provider cursor', async()=>{
+  const batch=[song(2,'A','A'),song(3,'B','B'),song(4,'C','A'),song(5,'D','D')];
+  const result=await discover({...options(),queue:[song(1,'V','A')],fetchPage:async()=>({tracks:batch,cursor:'next'})});
+  assert.equal(result[0].artist,'B');
+  assert.equal(result.every(t=>t.cursor==='next'),true);
+  assert.deepEqual(ids(freshTracks([song(88,'Волны · Remastered 2024')],[song(3,'Волны')],42)),[]);
+});
+test('skips and completions stay local to a profile; discovery favors new tracks',()=>{
+  const songs=[song(1,'A','One'),song(2,'B','Two')];
+  learn(101,songs[0],-1);learn(101,songs[1],1);
+  assert.equal(rank(songs,[],101)[0].id,'2');
+  assert.equal(rank(songs,[],102)[0].id,'1');
+  assert.equal(rank(songs,[],102,'discover',new Set(['1']))[0].id,'2');
+  assert.equal(rank(songs,[],102,'favorite',new Set(['2']))[0].id,'2');
+});
 
 test('filters album suffixes, reissues, disliked tracks and duplicates on the initial page', () => {
   const songs = [song('1:9','Ещё  раз'),song('1:2','Alias'),song(2,'ЕЩЕ РАЗ!'),song(3,'Ещё раз · Live'),

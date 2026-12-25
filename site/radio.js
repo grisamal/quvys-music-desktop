@@ -4,9 +4,58 @@ const normalize = value => String(value || "").normalize("NFKC").toLowerCase()
   .replaceAll("ё", "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 function recording(track) {
-  const title = normalize(track.title);
+  const title = normalize(track.title).replace(/\s+(?:(?:19|20)\d\d\s+)?(?:remaster(?:ed)?|ремастер)(?:\s+(?:19|20)\d\d)?$/, '');
   const artist = normalize(track.artist);
   return title && artist ? artist + "\n" + title : "";
+}
+
+const artistKey = t => normalize(t.artist?.split(',')[0]);
+const preferences = new Map();
+const profileKey = uid => 'quvys.wave.artists.'+uid;
+function weights(uid) {
+  if (!preferences.has(uid)) {
+    let values;
+    try { values = new Map(JSON.parse(localStorage.getItem(profileKey(uid)) || '[]')); }
+    catch { values = new Map(); }
+    preferences.set(uid, values);
+  }
+  return preferences.get(uid);
+}
+export function learn(uid, track, weight) {
+  const artist = artistKey(track);
+  if (!artist || uid == null || track.filename) return;
+  const data = weights(uid);
+  const score = (Number(data.get(artist)) || 0)*.8 + weight;
+  data.delete(artist);
+  data.set(artist,Math.min(4,Math.max(-4,score)));
+  while (data.size > 160) data.delete(data.keys().next().value);
+  try { localStorage.setItem(profileKey(uid),JSON.stringify([...data])); } catch { /* in-memory fallback */ }
+}
+
+// Preserve provider order as a prior. Limit local reshuffling to a small page,
+// and keep artists spaced out even across two consecutive recommendation pages.
+export function rank(tracks, queue, uid, mix, liked) {
+  const data = weights(uid), artists = queue.slice(-3).map(artistKey);
+  const pool = tracks.map((track,i) => {
+    const artist = artistKey(track), affinity = data.get(artist) || 0;
+    const familiar = liked?.has(baseId(track));
+    const boost = mix === 'discover' ? (familiar ? -12 : 0) + Math.min(0,affinity)
+      : mix === 'favorite' ? (familiar ? 9 : 0) + affinity*2 : (familiar ? 1 : 0) + affinity;
+    return {track,artist,score:boost-i*.45};
+  });
+  const result = [];
+  while (pool.length) {
+    let best=0, max=-Infinity;
+    pool.forEach(({artist,score},i)=>{
+      const distance = artists.length - artists.lastIndexOf(artist);
+      if (artist && distance<=artists.length) score -= [0,40,13,6][distance] || 0;
+      if (score>max) {best=i;max=score;}
+    });
+    const [chosen] = pool.splice(best,1);
+    artists.push(chosen.artist); if(artists.length>3) artists.shift();
+    result.push(chosen.track);
+  }
+  return result;
 }
 
 const maxRecent = 300;
@@ -54,7 +103,7 @@ export function freshTracks(tracks, queue, uid, disliked) {
 
 // Advance the upstream session even when an entire page consists of repeats.
 // Never record a track as heard just because it has been prefetched.
-export async function discover({wave, queue, uid, disliked, fetchPage, valid}) {
+export async function discover({wave, queue, uid, disliked, liked, fetchPage, valid}) {
   let tail = wave.tail || queue.slice(-20).map(track => track.id);
   let cursor = wave.cursor;
   for (let pass = 0; pass < 5; pass++) {
@@ -69,7 +118,7 @@ export async function discover({wave, queue, uid, disliked, fetchPage, valid}) {
     wave.tail = tail;
     wave.cursor = cursor;
     const fresh = freshTracks(rows, queue, uid, disliked);
-    if (fresh.length) return fresh.map(track => ({...track, cursor}));
+    if (fresh.length) return rank(fresh,queue,uid,wave.settings.mix,liked).map(track => ({...track, cursor}));
   }
   const error = new Error("Пока только повторы. Попробуй другую настройку волны или повтори позже.");
   error.code = "no_fresh_tracks";

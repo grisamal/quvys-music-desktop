@@ -5,38 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#060606">
   <meta name="description" content="Quvys Music — независимый музыкальный плеер">
-  <title>Quvys Music</title>
+  <title>Фонотека · Quvys Music</title>
   <link rel="icon" href="/assets/quvys.png" type="image/png">
   <link rel="stylesheet" href="/fonts.css">
-  <link rel="stylesheet" href="/style.css?v=quvys-22">
-  <link rel="stylesheet" href="/player.css?v=quvys-22">
-  <script type="module" src="/app.js?v=quvys-22"></script>
+  <link rel="stylesheet" href="/player.css?v=3">
+  <link rel="stylesheet" href="/style.css?v=3">
+  <link rel="stylesheet" href="/studio.css?v=3">
+  <script type="module" src="/app.js?v=3"></script>
 </head>
 <body>
   <aside class="sidebar" aria-label="Коллекция">
-    <a class="brand" href="/" aria-label="Фонотека, главная"><span class="brand-mark"><span class="icon" aria-hidden="true">graphic_eq</span></span> Quvys Music</a>
+    <button class="brand" id="brand" aria-label="Фонотека, главная"><span class="brand-mark" data-glyph="mark"></span>Quvys <b>Music</b></button>
     <nav>
       <button class="nav-button active" id="home"><span class="icon" aria-hidden="true">queue_music</span> Коллекция</button>
-      <button class="nav-button" id="add"><span class="icon" aria-hidden="true">link</span> Добавить по ссылке</button>
-    <button id="queue-open" class="nav-button"><span class="icon">queue_music</span> Очередь</button>
+      <button id="queue-open" class="nav-button" title="Очередь" aria-label="Очередь"><span data-glyph="queue"></span><span>Очередь</span></button>
       <button id="equalize" class="nav-button"><span class="icon">graphic_eq</span> Эквалайзер</button>
+      <button class="nav-button" id="add" title="Добавить по ссылке" aria-label="Добавить по ссылке"><span class="icon" aria-hidden="true">link</span><span>По ссылке</span></button>
+      <button class="nav-button" id="create-list" title="Новый плейлист" aria-label="Новый плейлист"><span data-glyph="plus"></span><span>Новый плейлист</span></button>
     </nav>
     <div class="sidebar-library">
       <div class="side-label">Плейлисты<button id="sync" class="button-icon" aria-label="Обновить коллекцию" title="Обновить коллекцию" hidden><span class="icon" aria-hidden="true">refresh</span></button></div>
-      <p class="side-hint" id="side-hint">После входа здесь появятся твои плейлисты.</p>
+      <p class="side-hint" id="side-hint">Создай первый плейлист и перетаскивай сюда треки.</p>
       <div id="library-list" class="library-list"></div>
     </div>
-    <a class="source" href="https://music.yandex.ru/" target="_blank" rel="noopener noreferrer"><span class="service-mark">Я</span> Яндекс Музыка <span class="icon open-icon">open_in_new</span></a>
+    <button id="help" class="source"><span data-glyph="help"></span>Как подключиться</button>
   </aside>
 
   <main>
     <header class="topbar">
       <form class="search global" id="global" role="search">
         <button class="button-icon" aria-label="Искать"><span class="icon">search</span></button>
-        <input id="query" type="search" maxlength="140" placeholder="Трек, артист, альбом или плейлист" aria-label="Поиск по всей музыке" required>
+        <input id="query" type="search" maxlength="140" placeholder="Поиск музыки" aria-label="Поиск по всей музыке" required>
         <button type="button" class="button-icon" id="clear-search" aria-label="Закрыть поиск" hidden><span class="icon">close</span></button>
       </form>
-      <button class="button quiet" id="account"><span class="account-dot"></span><span id="account-label">Подключить Музыку</span></button>
+      <button class="button quiet" id="account"><span class="account-dot"></span><span id="account-label">Войти</span></button>
     </header>
     <section class="hero" id="hero" aria-labelledby="hero-title">
       <canvas id="ribbon" aria-hidden="true"></canvas>
@@ -56,19 +58,28 @@
     <section class="collection" aria-labelledby="collection-title">
       <div class="section-top">
         <div><h2 id="collection-title">Моя коллекция</h2><p id="collection-note">Открой пример или добавь свой плейлист по ссылке.</p></div>
-        <button class="button quiet" id="add-section"><span class="icon" aria-hidden="true">add</span> Добавить</button>
+        <div class="collection-actions"><button class="button quiet" id="import-files" aria-label="Добавить свои аудиофайлы" title="Добавить свои аудиофайлы"><span data-glyph="upload"></span><span>Мои файлы</span></button><button class="button primary" id="add-section"><span data-glyph="plus"></span>Создать</button></div>
       </div>
       <div id="playlist-grid" class="playlist-grid"></div>
     </section>
+    <aside id="get-app" hidden>
+      <span class="brand-mark" data-glyph="mark"></span><div><strong>Quvys Music для компьютера</strong><p>Windows, Linux и macOS · Эквалайзер и мини-плеер</p></div>
+      <a href="https://github.com/quvys/quvys-music-desktop" rel="noopener noreferrer" target="_blank">GitHub ↗</a>
+      <a class="button quiet" href="https://github.com/quvys/quvys-music-desktop/releases/latest" rel="noopener noreferrer" target="_blank"><span data-glyph="download"></span>Скачать</a>
+    </aside>
     <section class="tracks" id="tracks" aria-labelledby="track-heading" hidden>
       <div class="section-top track-top">
         <div><h2 id="track-heading" tabindex="-1"></h2><p id="tracks-note"></p></div>
-        <a id="open-playlist" class="button quiet" href="https://music.yandex.ru" target="_blank" rel="noopener noreferrer">Открыть в Яндексе <span class="icon" aria-hidden="true">open_in_new</span></a>
+        <div class="list-tools"><button id="add-files" class="button quiet" hidden><span data-glyph="upload"></span>Файлы</button><a id="open-playlist" class="button quiet" href="https://music.yandex.ru" target="_blank" rel="noopener noreferrer" aria-label="Открыть в Яндексе">Яндекс <span class="icon" aria-hidden="true">open_in_new</span></a>
+          <button class="button-icon" id="list-menu" title="Действия с плейлистом" aria-label="Действия с плейлистом"><span data-glyph="more"></span></button></div>
       </div>
       <div id="track-tools" class="track-tools" hidden>
         <button class="button primary" id="play-all"><span class="icon" aria-hidden="true">play_arrow</span> Слушать</button>
         <label class="search"><span class="icon" aria-hidden="true">search</span><input id="filter" type="search" placeholder="Поиск по трекам" aria-label="Поиск по трекам"></label>
+        <button id="select-many" class="button quiet" aria-pressed="false">Выбрать</button>
       </div>
+      <div id="bulk" hidden><button class="button quiet" id="pick-all">Выбрать все</button><button class="button primary" id="bulk-menu">Действия</button></div>
+      <p id="empty-list" hidden>Перетащи сюда аудиофайлы или добавь треки через «•••» в поиске и других плейлистах.</p>
       <ul class="tracklist" id="track-list"></ul>
       <button class="button quiet" id="more-tracks" hidden>Показать ещё</button>
       <button class="button quiet" id="remove-list" hidden>Убрать из коллекции</button>
@@ -76,6 +87,11 @@
   </main>
 
   <div id="toast" class="toast" role="status" hidden></div>
+  <input type="file" id="files" multiple accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.webm" hidden>
+  <dialog id="library-dialog" aria-labelledby="library-title">
+    <button type="button" class="button-icon close" data-close aria-label="Закрыть"><span class="icon">close</span></button>
+    <h2 id="library-title"></h2><p id="library-hint"></p><div id="library-actions"></div><p id="library-error" role="alert" hidden></p>
+  </dialog>
 
   <section class="player" aria-label="Плеер">
     <div class="now-playing">
@@ -84,11 +100,11 @@
       <a id="open-track" href="https://music.yandex.ru" class="button-icon" aria-label="Открыть трек в Яндекс Музыке" title="Открыть трек в Яндекс Музыке" target="_blank" rel="noopener noreferrer" hidden><span class="icon" aria-hidden="true">open_in_new</span></a>
     </div>
     <div class="playback">
-      <div class="transport"><button id="shuffle" class="button-icon" title="Перемешать" aria-pressed="false">⇄</button>
+      <div class="transport"><button id="shuffle" class="button-icon" title="Перемешать" aria-label="Перемешать" data-glyph="shuffle"></button>
         <button class="button-icon" id="previous" title="Предыдущий трек" aria-label="Предыдущий трек" disabled><span class="icon" aria-hidden="true">skip_previous</span></button>
         <button class="main-play" id="play" title="Воспроизвести" aria-label="Воспроизвести" disabled><span class="icon" aria-hidden="true">play_arrow</span></button>
         <button class="button-icon" id="next" title="Следующий трек" aria-label="Следующий трек" disabled><span class="icon" aria-hidden="true">skip_next</span></button>
-        <button id="repeat" class="button-icon" aria-pressed="true" title="Повтор плейлиста">↻</button>
+        <button id="repeat" class="button-icon" aria-pressed="true" aria-label="Повтор плейлиста" title="Повтор плейлиста" data-glyph="repeat"></button>
       </div>
       <div class="timeline"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1" value="0" step="0.1" aria-label="Позиция воспроизведения" disabled><span id="duration">0:00</span></div>
     </div>
@@ -150,28 +166,30 @@
     <div id="lines"></div>
     <div class="words-foot"><button id="words-play" class="button-icon" aria-label="Пауза"></button><span id="words-time"></span><button class="button quiet" id="follow">К текущей строке</button><a href="https://lrclib.net/" target="_blank" rel="noopener noreferrer">LRCLIB</a></div>
   </dialog>
-  <dialog id="auth-dialog">
-    <div class="guide-head"><div class="desk-brand"><img src="/assets/quvys.png" alt="">Quvys Music</div><button id="skip" class="button quiet">Перейти ко входу →</button></div>
-    <div class="guide-page">
-      <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <small id="step"></small><h2 id="headline"></h2><p id="description"></p>
-      <a id="login-help" target="_blank" rel="noopener noreferrer" href="https://github.com/grisamal/quvys-music-desktop/blob/main/LOGIN.md">Как подключить Музыку · Пошаговая инструкция ↗</a>
-      <section id="direct-access" hidden>
+  <dialog id="auth-dialog" aria-labelledby="headline">
+    <div class="welcome-art" aria-hidden="true"><div class="wordmark"><span class="brand-mark" data-glyph="mark"></span>Quvys Music</div><div class="record"><i data-glyph="mark"></i></div><div class="welcome-caption">Музыка в<br><em>твоём ритме.</em></div></div>
+    <div class="login-sheet">
+      <button type="button" class="button-icon close" id="cancel-login" aria-label="Закрыть"><span class="icon">close</span></button>
+      <small class="eyebrow">Фонотека</small><h2 id="headline" tabindex="-1">Подключи Музыку</h2>
+      <p id="login-note"></p>
+      <div class="methods" aria-label="Способ входа"><button id="by-id" aria-pressed="true">Яндекс ID</button><button id="use-existing" aria-pressed="false">По токену</button></div>
+      <section id="direct-access">
+        <ol class="steps"><li>Нажми «Войти с Яндекс ID» и выбери свой аккаунт.</li><li>Проверь имя приложения и разрешения на странице Яндекса. Подтверди вход.</li><li id="return-step">Вернись сюда и вставь код с экрана Яндекса в поле ниже. Код действует 10 минут.</li></ol>
         <button id="yandex-start" class="button primary">Войти с Яндекс ID ↗</button>
         <form id="code-form" hidden>
-          <label class="field">Код со страницы Яндекс OAuth<input id="yandex-code" placeholder="16 символов или 7 цифр" aria-describedby="auth-error" type="password" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" maxlength="1024" required></label>
+          <label class="field">Код со страницы Яндекс OAuth<input id="yandex-code" placeholder="16 символов или 7 цифр" aria-describedby="auth-error" type="password" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" maxlength="48" required></label>
           <button class="button primary">Подключить</button>
         </form>
-        <button id="use-existing" type="button" class="button quiet">У меня есть токен</button>
+        <button id="fallback">Не получилось? Войти по токену →</button>
       </section>
       <form id="desktop-login" hidden>
-        <label class="field">Личный OAuth-токен<input id="local-key" type="password" maxlength="2050" autocomplete="off" spellcheck="false" placeholder="Вставь токен Яндекс Музыки" required></label>
-
+        <ol class="steps"><li><a id="get-token" target="_blank" rel="noopener noreferrer" href="https://oauth.yandex.ru/authorize?response_type=token&amp;client_id=__PUBLIC_OAUTH_CLIENT__">Получить токен на Яндексе ↗</a></li><li>Проверь аккаунт и подтверди доступ. Если Яндекс показал токен, скопируй только его значение.</li><li id="paste-step">Вставь его в «Личный OAuth-токен» и нажми «Подключить Музыку». Пароль, код из SMS и полный адрес не подходят.</li></ol>
+        <label class="field" id="token-field">Личный OAuth-токен<input id="local-key" type="password" maxlength="2050" autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="auth-error" placeholder="Вставь токен сюда" required></label>
         <button id="connect-local" class="button primary">Подключить Музыку</button>
       </form>
       <label id="remember-row" class="remember" hidden><input id="save-key" type="checkbox"> Запомнить на этом устройстве</label>
       <p id="auth-error" role="status"></p>
-      <div class="guide-actions"><button class="button quiet" id="back">Назад</button><button id="advance" class="button primary">Дальше →</button><button id="guest">Слушать фрагменты</button></div>
+      <div class="login-bottom"><button id="guest">Продолжить без входа</button><a id="login-help" target="_blank" rel="noopener noreferrer" href="https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md">Помощь ↗</a></div>
     </div>
   </dialog>
   <dialog id="desk-panel"><button class="button-icon close" data-close aria-label="Закрыть"><span class="icon">close</span></button><h2 id="panel-title"></h2><div id="panel-body"></div></dialog>

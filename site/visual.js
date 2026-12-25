@@ -22,8 +22,8 @@ export function animateWave(canvas, getAudio, level) {
     const dpr = Math.min(devicePixelRatio || 1, 1.75, 1600 / w);
     canvas.width = width = Math.round(w * dpr);
     canvas.height = height = Math.round(h * dpr);
-    ink = gradient(["#314eff","#6831ff","#b21cff","#fe1468","#ff4926","#ffae17","#f53949","#b722ff","#3837ec"]);
-    light = gradient(["#55e4ff","#af91ff","#fc87ff","#ff73b9","#ffbd94","#fff695","#ff887d","#f0adff","#7bbaff"]);
+    ink = gradient(['#4e3e01','#826507','#f8bb01','#ffee53','#ffa900','#ffcf04','#ffdf22','#b47800','#fff29c']);
+    light = gradient(['#a77500','#ffbe00','#ffed54','#fff495','#ffda20','#ffffa7','#fff047','#ffe600','#fff3ba']);
     bloom.width = Math.max(12, Math.round(width / 28));
     bloom.height = Math.max(8, Math.round(height / 28));
     paint();
@@ -93,7 +93,7 @@ export function animateWave(canvas, getAudio, level) {
   function tick(now) {
     frame = 0;
     const playing = !getAudio().paused;
-    if (now - last >= (playing ? 32 : 66)) {
+    if (now - last >= (playing ? 33 : 100)) {
       const dt = Math.min(80,now-last) / 1000;
       last = now;
       energy += ((playing ? level() : 0) - energy) * .22;

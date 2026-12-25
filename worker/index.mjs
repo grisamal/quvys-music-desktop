@@ -1,4 +1,5 @@
 import { assets } from "./assets.mjs";
+import {writePlaylist} from './playlists.mjs';
 
 const API = "https://api.music.yandex.net";
 const ownerPattern = /^[a-zA-Z0-9._-]{1,100}$/;
@@ -13,7 +14,7 @@ const headers = {
   "Content-Security-Policy": [
     "default-src 'self'", "script-src 'self'", "style-src 'self'", "font-src 'self'",
     "img-src 'self' https://*.yandex.ru https://*.yandex.net https://*.yandex.com",
-    "media-src 'self' https://*.yandex.ru https://*.yandex.net https://*.yandex.com",
+    "media-src 'self' blob: https://*.yandex.ru https://*.yandex.net https://*.yandex.com",
     "frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
   ].join("; "),
 };
@@ -130,6 +131,7 @@ async function metadata(path, token, query = {}, refresh = false, body = undefin
       if (status === 403 && token) throw new ApiError(status, "Яндекс отклонил запрос. Проверь права приложения.");
       if (status === 403 || status === 451) throw new ApiError(status, "Яндекс Музыка ограничила доступ из этой сети.");
       if (status === 404) throw new ApiError(status, "Яндекс не нашёл эту подборку или трек.");
+      if (status === 409) throw new ApiError(status, "Коллекция изменилась. Обнови её перед повтором.");
       if (status === 429) throw new ApiError(status, "Яндекс получил слишком много запросов. Попробуй чуть позже.");
       throw new ApiError(502, "Яндекс Музыка вернула ошибку (" + status + ").");
     }
@@ -340,7 +342,7 @@ async function routeApi(url, token) {
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    const action = ["/api/rate","/api/feedback"].includes(url.pathname);
+    const action = ["/api/rate","/api/feedback","/api/playlists"].includes(url.pathname);
     if (action ? request.method !== "POST" : request.method !== "GET" && request.method !== "HEAD") return json({ message: "Метод не поддерживается." }, 405);
     if (url.pathname.startsWith("/api/")) {
       const token = request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9._~+/-]{25,2048}={0,2})$/)?.[1];
@@ -385,6 +387,7 @@ function waveSeeds(params) {
 
 async function change(path, token, body) {
   if (!token) throw new ApiError(401, "Подключи Яндекс.");
+  if(path==='/api/playlists')return writePlaylist(body,(url,q,input)=>metadata(url,token,q,true,input),playlist,ApiError);
   const {uid,id,kind,remove,cursor,event,seconds} = body;
   if (!trackPattern.test(id)) throw new ApiError(400,"Неверный трек.");
   if (path === "/api/rate") {

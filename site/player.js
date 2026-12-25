@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
-export function setupPlayer({state, getAudio, playIndex, previous, next, toggle, time}) {
+export function setupPlayer({state, getAudio, playIndex, previous, next, toggle, time, seekTo}) {
   const stage = $("stage"), art = $("stage-art"), sleeve = $("sleeve");
   const seek = $("stage-seek"), list = $("stage-queue"), open = $("expand-player");
   let displayed, drag, seeking = false, direction = 1;
@@ -46,10 +46,11 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
   function progress() {
     if (!stage.open || seeking) return;
     const a = getAudio();
-    const length = Number.isFinite(a.duration) ? a.duration : 0;
-    seek.disabled = !length;
+    const loaded=Number.isFinite(a.duration) && a.duration>0;
+    const length = loaded ? a.duration : state.queue[state.current]?.duration || 0;
+    seek.disabled = !length || (!loaded && a.hasAttribute('src'));
     seek.max = length || 1;
-    seek.value = a.currentTime || 0;
+    seek.value = a.currentTime || state.resumeAt || 0;
     paintTime();
   }
   function paintTime() {
@@ -136,8 +137,7 @@ export function setupPlayer({state, getAudio, playIndex, previous, next, toggle,
   seek.oninput = () => { seeking = true; paintTime(); };
   seek.onchange = () => {
     seeking = false;
-    const a = getAudio();
-    if (Number.isFinite(a.duration)) a.currentTime = Number(seek.value);
+    seekTo(Number(seek.value));
   };
   seek.onpointercancel = seek.onblur = () => { seeking = false; progress(); };
   stage.addEventListener("keydown",event => {

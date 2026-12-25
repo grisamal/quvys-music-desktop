@@ -10,6 +10,26 @@ const api=(url,token,body)=>worker.fetch(new Request(url,{
 const savedOAuthPrefix = 'yandex-id-v1:';
 const validToken = value => typeof value === 'string' && /^[A-Za-z0-9._~+/-]{25,2048}={0,2}$/.test(value);
 
+const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+const maxStreamRedirects = 5;
+
+async function fetchStream(address, method, headers, signal) {
+  let url = new URL(address);
+  for (let hop = 0; hop <= maxStreamRedirects; hop++) {
+    // The Music API may hand the stream off to a different Yandex CDN host.
+    // Validate each hop before sending a request. Only Range is forwarded.
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        !/\.yandex\.(net|ru|com)$/.test(url.hostname)) break;
+    const response = await fetch(url.href, { method, headers, redirect: 'manual', signal });
+    if (!redirectStatuses.has(response.status)) return response;
+    const location = response.headers.get('location');
+    await response.body?.cancel();
+    if (!location || hop === maxStreamRedirects) break;
+    try { url = new URL(location, url); } catch { break; }
+  }
+  return new Response(null, { status: 502 });
+}
+
 export function createClient(vault){
   let login=null,identity=null,epoch=0;
   const streams=new Map();
@@ -101,13 +121,13 @@ export function createClient(vault){
       if(!url||!['GET','HEAD'].includes(m))return error(404);
       const range=request.headers.get('range');
       const headers=range&&/^bytes=\d+-\d*$/.test(range)?{range}:{};
-      const response=await fetch(url,{headers,method:m,redirect:'error',signal:request.signal});
+      const response=await fetchStream(url,m,headers,request.signal);
       const out=new Headers({'Cache-Control':'no-store','Content-Type':'audio/mpeg'});
       for(const key of ['accept-ranges','content-length','content-range'])if(response.headers.has(key))out.set(key,response.headers.get(key));
       return new Response(response.body,{headers:out,status:response.status});
     }
     if(['/api/library','/api/likes','/api/dislikes'].includes(p)&&(!login||u.searchParams.get('uid')!==login.account.uid))return error(403);
-    if(m==='POST'&&['/api/rate','/api/feedback'].includes(p)){
+    if(m==='POST'&&['/api/rate','/api/feedback','/api/playlists'].includes(p)){
       if(!login)return error(401);
       const input=await request.json();
       return api(u,login.token,JSON.stringify({...input,uid:login.account.uid}));

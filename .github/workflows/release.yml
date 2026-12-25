@@ -51,7 +51,32 @@ jobs:
         with:
           merge-multiple: true
       - run: |
-          echo "Windows x64 — Setup или Portable. Linux x86_64 — AppImage. macOS — arm64 для Apple Silicon, x64 для Intel. Сборки без издательской подписи. [Инструкция и сборка](https://github.com/grisamal/quvys-music-desktop#установка)." > "$RUNNER_TEMP/notes.md"
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          ## Фонотека 3.0
+
+          [Открыть в браузере](https://music-quvys.duckdns.org/) · [Установка](https://github.com/quvys/quvys-music-desktop#установка) · [Вход в Яндекс](https://github.com/quvys/quvys-music-desktop/blob/main/LOGIN.md)
+
+          ![Коллекция и Моя волна](https://raw.githubusercontent.com/quvys/quvys-music-desktop/main/desktop.png)
+
+          - Чёрно-жёлтый интерфейс, адаптивная коллекция и обновлённый мини-плеер.
+          - Создание и удаление плейлистов, выбор нескольких треков и перенос мышью. Локальные изменения можно отменить. Для записи в Яндекс нужны разрешения аккаунта.
+          - Импорт собственных файлов и скачивание оригинала одной кнопкой.
+          - «Моя волна» учитывает лайки, быстрые пропуски и недавние прослушивания. Плеер запоминает очередь и позицию на паузе.
+          - Пошаговый вход через Яндекс ID и отдельная инструкция для личного OAuth-токена.
+
+          ### Какой файл выбрать
+
+          | Система | Файл |
+          |---|---|
+          | Windows x64 | **Setup.exe** для установки или **Portable.exe** для запуска без установки |
+          | Linux x86_64 | **AppImage** |
+          | macOS | **arm64.dmg** для Apple Silicon или **x64.dmg** для Intel |
+
+          Сборки без издательской подписи. Контрольные суммы — в `SHA256SUMS`.
+          NOTES
+          for file in Quvys-Windows-x64-Setup.exe Quvys-Windows-x64-Portable.exe Quvys-Linux-x86_64.AppImage Quvys-macOS-arm64.dmg Quvys-macOS-x64.dmg; do
+            test -s "$file"
+          done
           sha256sum Quvys-* > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Quvys Music $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" Quvys-* SHA256SUMS
         env:
