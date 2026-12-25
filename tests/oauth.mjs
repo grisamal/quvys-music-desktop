@@ -2,15 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {clientId,createOAuth,manualTokenUrl} from '../oauth.mjs';
+import {clientId,legacyClientId,legacyTokenUrl,createOAuth,manualTokenUrl} from '../oauth.mjs';
+import {parseManualToken} from '../site/token.js';
 
 test('manual login and the login guide explicitly select the Yandex token display page',async()=>{
   const u=new URL(manualTokenUrl);
   assert.equal(u.origin+u.pathname,'https://oauth.yandex.ru/authorize');
   assert.deepEqual([...u.searchParams],[['response_type','token'],['client_id',clientId],
     ['redirect_uri','https://oauth.yandex.ru/verification_code']]);
+  const old=new URL(legacyTokenUrl);
+  assert.equal(old.origin+old.pathname,'https://oauth.yandex.ru/authorize');
+  assert.deepEqual([...old.searchParams],[['response_type','token'],['client_id',legacyClientId]]);
+  assert.equal(legacyClientId,'23cabbbdc6cd418abb4b39c32c41195d');
   const guide=await readFile(new URL('../LOGIN.md',import.meta.url),'utf8');
   assert.ok(guide.includes(']('+manualTokenUrl+')'));
+  assert.ok(guide.includes(']('+legacyTokenUrl+')'));
+});
+test('manual token field accepts a bare token or an address returned from Yandex',()=>{
+  const token='A'.repeat(27)+'_-';
+  assert.equal(parseManualToken(token),token);
+  assert.equal(parseManualToken('OAuth '+token),token);
+  assert.equal(parseManualToken('https://oauth.yandex.ru/verification_code#access_token='+token+'&expires_in=3600'),token);
+  assert.equal(parseManualToken('https://music.yandex.ru/#access_token='+token),token);
+  assert.equal(parseManualToken('https://oauth.yandex.ru/verification_code?access_token='+encodeURIComponent(token+'/=')),token+'/=');
+  assert.equal(parseManualToken('1234567'),null);
+  assert.equal(parseManualToken('https://oauth.yandex.ru/verification_code'),null);
 });
 
 function setup(t){

@@ -1,5 +1,6 @@
 import { setLabel } from './i18n.js';
 import { $, desktop, local, web, preference } from './ui.js';
+import { parseManualToken } from './token.js';
 
 export function setupLogin({state, requestJson, showAccount, renderLibrary}) {
   const dialog = $('auth-dialog'), error = $('auth-error'), token = $('local-key'), code = $('yandex-code');
@@ -14,7 +15,7 @@ export function setupLogin({state, requestJson, showAccount, renderLibrary}) {
   if (local) {
     $('token-field').hidden = true;
     token.required = false;
-    setLabel($('paste-step'), 'Вернись сюда и нажми «Открыть поле ввода». Вставь токен в системное окно и нажми ОК.');
+    setLabel($('paste-step'), 'Вернись сюда и нажми «Открыть поле ввода». Вставь токен или адрес страницы с ним в системное окно и нажми ОК.');
     setLabel($('connect-local'), 'Открыть поле ввода');
   }
   function method(useToken) {
@@ -96,9 +97,9 @@ export function setupLogin({state, requestJson, showAccount, renderLibrary}) {
   $('desktop-login').onsubmit = e => {
     e.preventDefault();
     if (local) return void run(() => localRequest('connect'));
-    const value = token.value.trim().replace(/^OAuth +/i,''); token.value = '';
-    if (!/^[A-Za-z0-9._~+/-]{25,2048}={0,2}$/.test(value)) {
-      setLabel(error, 'Нужно только значение OAuth-токена. Проверь, что не вставил адрес страницы или код.');
+    const value = parseManualToken(token.value); token.value = '';
+    if (!value) {
+      setLabel(error, 'Вставь токен или адрес страницы с ним. Не вставляй одноразовый код.');
       token.focus(); return;
     }
     void run(() => desktop ? window.desktop.login(value,$('save-key').checked) : requestJson('/api/token',{

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
 import worker from '../dist/server/index.js';
-import {manualTokenUrl} from '../oauth.mjs';
+import {manualTokenUrl,legacyTokenUrl} from '../oauth.mjs';
 const {chromium} = await import(process.env.QUVYS_PLAYWRIGHT || 'playwright');
 const executablePath = process.env.QUVYS_BROWSER;
 const output = process.env.QUVYS_SCREENSHOTS;
@@ -123,13 +123,33 @@ try {
   assert.equal(submitted,false);
   await site.context().route('https://oauth.yandex.ru/**',r=>r.fulfill({contentType:'text/html',body:'<p>Fixture</p>'}));
   const popup=site.waitForEvent('popup');
+  assert.equal(await site.locator('#get-legacy-token').evaluate(a=>a.href),legacyTokenUrl);
   await site.click('#get-token');
   const tab=await popup;
   assert.equal(tab.url(),manualTokenUrl);
   assert.equal(await tab.evaluate(()=>window.opener===null),true);
   await tab.close();
   assert.equal(site.url(),origin+'/');
+  const oldPopup=site.waitForEvent('popup');
+  await site.click('#get-legacy-token');
+  const oldTab=await oldPopup;
+  assert.equal(oldTab.url(),legacyTokenUrl);
+  assert.equal(await oldTab.evaluate(()=>window.opener===null),true);
+  await oldTab.close();
+  // The old link leaves the token in the address bar. Pasting the whole
+  // address must send only the token value to the server.
+  const token='A'.repeat(27)+'_-';
+  let posted=null;
+  await site.route('**/api/token',async r=>{
+    posted=JSON.parse(r.request().postData()).token;
+    await r.fulfill({json:{identity:'Проверка',musicStatus:403}});
+  });
+  await site.fill('#local-key','https://oauth.yandex.ru/verification_code#access_token='+token+'&expires_in=3600');
+  await site.click('#connect-local');
+  await site.waitForFunction(()=>document.querySelector('#auth-error').textContent.length>0);
+  assert.equal(posted,token);
   assert.ok(await site.locator('#auth-dialog[open] #local-key').isVisible());
+  assert.ok(await site.locator('#auth-error').evaluate(e=>e.textContent.length>0));
   await site.click('#by-id');await site.click('#use-existing');
   assert.ok(await site.locator('#token-return').isHidden());
   await site.close();

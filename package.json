@@ -1,16 +1,81 @@
 {
-  "name":"quvys-music-desktop","productName":"Quvys Music","version":"3.1.2",
-  "description":"Фонотека · Плейлисты, свои файлы и персональная волна","author":"Quvys Music","license":"GPL-3.0-only",
-  "main":"main.mjs","type":"module","private":true,
-  "homepage":"https://music-yandex.duckdns.org/","repository":"github:quvys/quvys-music-desktop",
-  "desktopName":"quvys-music.desktop",
-  "scripts":{"build":"node scripts/build.mjs","start":"npm run build && electron .","pack":"npm run build && electron-builder --publish never","test":"npm run build && node --test tests/client.mjs tests/oauth.mjs tests/radio.mjs tests/library.mjs tests/mood.mjs tests/languages.mjs"},
-  "devDependencies":{"electron":"45.8.2","electron-builder":"26.18.0"},
-  "build":{"appId":"org.quvys.music.desktop","directories":{"output":"artifacts"},"files":["main.mjs","oauth.mjs","preload.cjs","backend.mjs","dist/server/index.js","dist/server/playlists.mjs","assets/quvys.png","assets/OFL.txt","assets/Apache-2.0.txt","NOTICE.md","LICENSE"],"asar":true,
-  "appImage":{"executableArgs":[]},"linux":{"syncDesktopName":true,"target":["AppImage"],"category":"AudioVideo","icon":"assets/icon.png","artifactName":"Quvys-Linux-x86_64.AppImage"},
-  "win":{"icon":"assets/quvys.ico","target":["nsis","portable"]},
-  "nsis":{"artifactName":"Quvys-Windows-x64-Setup.exe","oneClick":false,"perMachine":false,"allowToChangeInstallationDirectory":true},
-  "portable":{"artifactName":"Quvys-Windows-x64-Portable.exe"},
-  "mac":{"target":["dmg"],"category":"public.app-category.music","icon":"assets/quvys.icns","artifactName":"Quvys-macOS-${arch}.dmg","identity":null}
+  "name": "quvys-music-desktop",
+  "productName": "Quvys Music",
+  "version": "3.1.3",
+  "description": "Фонотека · Плейлисты, свои файлы и персональная волна",
+  "author": "Quvys Music",
+  "license": "GPL-3.0-only",
+  "main": "main.mjs",
+  "type": "module",
+  "private": true,
+  "homepage": "https://music-yandex.duckdns.org/",
+  "repository": "github:quvys/quvys-music-desktop",
+  "desktopName": "quvys-music.desktop",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "pack": "npm run build && electron-builder --publish never",
+    "test": "npm run build && node --test tests/client.mjs tests/oauth.mjs tests/radio.mjs tests/library.mjs tests/mood.mjs tests/languages.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "org.quvys.music.desktop",
+    "directories": {
+      "output": "artifacts"
+    },
+    "files": [
+      "main.mjs",
+      "oauth.mjs",
+      "preload.cjs",
+      "backend.mjs",
+      "dist/server/index.js",
+      "dist/server/playlists.mjs",
+      "assets/quvys.png",
+      "assets/OFL.txt",
+      "assets/Apache-2.0.txt",
+      "NOTICE.md",
+      "LICENSE"
+    ],
+    "asar": true,
+    "appImage": {
+      "executableArgs": []
+    },
+    "linux": {
+      "syncDesktopName": true,
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo",
+      "icon": "assets/icon.png",
+      "artifactName": "Quvys-Linux-x86_64.AppImage"
+    },
+    "win": {
+      "icon": "assets/quvys.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "artifactName": "Quvys-Windows-x64-Setup.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "Quvys-Windows-x64-Portable.exe"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.music",
+      "icon": "assets/quvys.icns",
+      "artifactName": "Quvys-macOS-${arch}.dmg",
+      "identity": null
+    }
   }
 }

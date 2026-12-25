@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
-import {manualTokenUrl} from '../oauth.mjs';
+import {manualTokenUrl,legacyTokenUrl} from '../oauth.mjs';
 const {_electron} = await import(process.env.QUVYS_PLAYWRIGHT || 'playwright');
 const profile=await mkdtemp(join(tmpdir(),'quvys-test-'));
 const executablePath=process.env.QUVYS_EXECUTABLE || (await import('electron')).default;
@@ -38,6 +38,20 @@ try {
   await page.click('#get-token');
   assert.deepEqual(await app.evaluate(()=>globalThis.openedLinks),[manualTokenUrl]);
   assert.ok(await page.locator('#auth-dialog[open] #local-key').isVisible());
+  await page.click('#get-legacy-token');
+  assert.deepEqual(await app.evaluate(()=>globalThis.openedLinks),[manualTokenUrl,legacyTokenUrl]);
+  // The old link returns the token in the address bar. The field unwraps it
+  // before passing the value to the main process.
+  await app.evaluate(({ipcMain})=>{
+    globalThis.signInTokens=[];
+    ipcMain.removeHandler('sign-in');
+    ipcMain.handle('sign-in',(_e,token)=>{globalThis.signInTokens.push(token);return {message:'Проверка токена'};});
+  });
+  await page.fill('#local-key','https://oauth.yandex.ru/verification_code#access_token='+'A'.repeat(27)+'_-'+'&expires_in=3600');
+  await page.click('#connect-local');
+  await page.waitForSelector('#auth-error:not(:empty)');
+  assert.deepEqual(await app.evaluate(()=>globalThis.signInTokens),['A'.repeat(27)+'_-']);
+  assert.ok(await page.locator('#auth-dialog[open]').count());
   assert.equal(page.url(),'quvys://desktop/');
   await page.click('#guest');
   await page.click('#create-list');

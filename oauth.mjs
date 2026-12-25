@@ -7,6 +7,12 @@ const redirect = 'https://oauth.yandex.ru/verification_code';
 export const manualTokenUrl = 'https://oauth.yandex.ru/authorize?' + new URLSearchParams({
   response_type:'token', client_id:clientId, redirect_uri:redirect
 });
+// Old public link from the first versions of Fonoteka. Yandex shows the
+// token to the user instead of returning it to Quvys.
+export const legacyClientId = '23cabbbdc6cd418abb4b39c32c41195d';
+export const legacyTokenUrl = 'https://oauth.yandex.ru/authorize?' + new URLSearchParams({
+  response_type:'token', client_id:legacyClientId
+});
 const nonce = () => randomBytes(32).toString('base64url');
 const lifetime = 10 * 60 * 1000;
 

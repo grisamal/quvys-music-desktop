@@ -1,7 +1,7 @@
 import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { createHash } from 'node:crypto';
 import { extname, join, relative } from "node:path";
-import {manualTokenUrl} from '../oauth.mjs';
+import {manualTokenUrl, legacyTokenUrl} from '../oauth.mjs';
 
 const mime = {
   ".webmanifest": "application/manifest+json",
@@ -19,7 +19,9 @@ for (const name of (await readdir("site", { recursive: true })).sort()) {
   const type = mime[extname(name)];
   if (!type) continue;
   let data = await readFile(join('site',name));
-  if (name === 'index.html') data = Buffer.from(data.toString().replace('__MANUAL_TOKEN_URL__', manualTokenUrl.replaceAll('&','&amp;')));
+  if (name === 'index.html') data = Buffer.from(data.toString()
+    .replace('__MANUAL_TOKEN_URL__', manualTokenUrl.replaceAll('&','&amp;'))
+    .replace('__LEGACY_TOKEN_URL__', legacyTokenUrl.replaceAll('&','&amp;')));
   const url = '/'+relative('site',join('site',name)).replaceAll('\\','/');
   if (/\.(js|css|webmanifest|png|woff2|webp)$/.test(url)) revision.update(url).update(data);
   files.set(url, [type, data]);
